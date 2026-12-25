@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.png binary
+*.woff2 binary
+site/vendor/** linguist-vendored
+site/models/*.json -diff linguist-generated

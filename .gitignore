@@ -1,0 +1,7 @@
+node_modules/
+__pycache__/
+
+# gerados por forge/ e o projeto de onde vem a malha base
+forge/coat.npz
+forge/teo.json
+forge/mpfb2/

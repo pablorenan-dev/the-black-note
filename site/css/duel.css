@@ -1,0 +1,74 @@
+/* ---- a sequência: conta alto, no canto escuro ao lado dela ---- */
+.streak { position: absolute; z-index: 1; top: clamp(10px, 4.6vh, 44px); left: clamp(18px, 3.4vw, 60px); display: flex; align-items: flex-end; gap: 12px; pointer-events: none !important; }
+.count { position: relative; display: block; animation: contar .42s var(--swift); }
+.count b { display: block; font: 900 clamp(96px, 21vh, 190px)/.74 "Grenze Gotisch", Archivo, serif; color: var(--white); -webkit-text-stroke: .05em #000; paint-order: stroke fill; text-shadow: .05em .05em 0 var(--red); }
+@keyframes contar { 0% { transform: scale(calc(1.25 + var(--force) * .07)) rotate(-7deg); } 45% { transform: scale(.94) rotate(1.5deg); } }
+.streak p { text-shadow: 0 0 2px #000, 0 0 3px #000, 0 0 5px #000, 0 0 11px #000; padding-bottom: .2em; font-size: 19px; font-weight: 750; font-stretch: 88%; line-height: 1.12; }
+.streak span { display: block; }
+.streak small { display: block; font-size: 17px; font-weight: 500; color: var(--soft); font-variant-numeric: tabular-nums; animation: entrar .25s var(--swift); }
+
+/* no erro a tesoura parte o número: as metades escorregam uma da outra */
+.streak[data-cut="true"] .count { animation: none; }
+.streak[data-cut="true"] .count b { clip-path: polygon(-20% -20%, 120% -20%, 120% 30%, -20% 74%); animation: metade-cima .8s cubic-bezier(.4, 0, .9, .5) both; }
+.streak[data-cut="true"] .count b + b { position: absolute; inset: 0; clip-path: polygon(-20% 76%, 120% 32%, 120% 130%, -20% 130%); animation-name: metade-baixo; }
+.streak[data-cut="true"] p { opacity: 0; transition: opacity .2s; }
+@keyframes metade-cima { 18% { transform: translate(5px, -4px); opacity: 1; } 100% { transform: translate(34px, 40px) rotate(9deg); opacity: 0; } }
+@keyframes metade-baixo { 18% { transform: translate(-6px, 5px); opacity: 1; } 100% { transform: translate(-40px, 150px) rotate(-14deg); opacity: 0; } }
+
+/* ---- resultado do duelo ---- */
+.turned { display: inline-block; margin-left: .34em; padding: .02em .3em .1em; font: 700 .5em/1 "Grenze Gotisch", Archivo, serif; letter-spacing: 0; color: #ff4b60; border: 3px solid; vertical-align: .34em; transform: rotate(-6deg); animation: carimbar-virada .4s .5s var(--swift) both; }
+@keyframes carimbar-virada { from { transform: rotate(-14deg) scale(2.6); opacity: 0; } }
+.trace { position: relative; height: clamp(54px, 10.5vh, 96px); margin: 20px 0 0; max-width: 430px; }
+.trace svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; animation: correr 1.5s .35s both cubic-bezier(.45, .05, .55, .95); }
+@keyframes correr { from { clip-path: inset(-10% 100% -10% -2%); } to { clip-path: inset(-10% -4% -10% -2%); } }
+.trace polyline { fill: none; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.trace .her { stroke: #a9a9a9; stroke-width: 2.4; }
+.trace .you { stroke: #e8203a; stroke-width: 4; }
+.deep { position: absolute; border-left: 2px dotted #8a8a8a; animation: surgir .3s 1.45s both; }
+.deep b { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); font-size: 17px; font-weight: 750; font-stretch: 84%; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; -webkit-text-stroke: 6px var(--black); paint-order: stroke fill; }
+.deep[data-side="left"] b { left: auto; right: 11px; }
+.feat { color: #ff4b60; font-weight: 650; }
+
+@media (max-aspect-ratio: 105/100) {
+  .streak { top: calc(8px + env(safe-area-inset-top)); left: 12px; display: block; }
+  .count b { font-size: clamp(70px, 21vw, 104px); }
+  .streak p { padding: 9px 0 0 2px; font-size: 15px; }
+  .streak small { font-size: 14px; }
+  .trace { height: 52px; margin-top: 14px; max-width: none; }
+  .numbers { column-gap: 22px; }
+}
+@media (max-height: 520px) and (min-aspect-ratio: 105/100) {
+  .streak { top: 10px; left: 16px; gap: 8px; }
+  .count b { font-size: 82px; }
+  .streak p { font-size: 15px; }
+  .streak small { font-size: 14px; }
+  .trace { height: 40px; margin-top: 8px; }
+  .result[data-kind="duel"] .numbers { gap: 2px 18px; }
+}
+/* tela baixa: no resultado do duelo as maçãs ficam lado a lado, sem o texto */
+@media (max-height: 520px) and (min-aspect-ratio: 105/100), (max-height: 700px) and (max-aspect-ratio: 105/100) {
+  .result[data-kind="duel"] .goals { display: flex; gap: 12px; }
+  .result[data-kind="duel"] .goals span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .result[data-kind="duel"] .body { max-height: 90dvh; }
+}
+@media (max-height: 640px) and (min-aspect-ratio: 105/100) {
+  .result[data-kind="duel"] .body { max-height: none; padding-bottom: 26px; }
+}
+/* celular deitado: a barra é do placar, e a fala vira legenda ao lado do tabuleiro */
+@media (max-height: 520px) and (max-width: 860px) and (min-aspect-ratio: 105/100) {
+  .bar[data-kind="duel"] { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .bar[data-kind="duel"] .side.her { justify-self: end; }
+  .bar[data-kind="duel"] .middle { position: absolute; left: 0; bottom: calc(100% + 2px); width: 25vw; justify-items: start; text-align: left; }
+  .bar[data-kind="duel"] .speech p { padding: 6px 12px 7px 10px; background: var(--black); clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 100%, 0 100%); text-wrap: pretty; }
+}
+@media (max-height: 520px) and (max-width: 660px) and (min-aspect-ratio: 105/100) {
+  .side { --slot: clamp(9px, calc(140px / var(--goal) - 2px), 17px); gap: 5px 10px; }
+  .slots { gap: 2px; }
+}
+@media (max-height: 340px) and (min-aspect-ratio: 105/100) {
+  .result[data-kind="duel"] .body { padding-block: 12px; }
+  .result[data-kind="duel"] h2 { font-size: 29px; }
+  .result[data-kind="duel"] .line { font-size: 15px; }
+  .result[data-kind="duel"] .numbers dd { font-size: 17px; }
+  .trace { height: 30px; }
+}

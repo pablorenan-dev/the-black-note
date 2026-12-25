@@ -1,0 +1,326 @@
+/* Durante o jogo só existe a barra de baixo, como a faixa de um filme. */
+.bar { position: absolute; inset: auto 0 0 0; height: var(--bar); display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, 620px) minmax(max-content, 1fr); align-items: center; gap: 24px; padding: 10px clamp(16px, 2.4vw, 40px) 0; isolation: isolate; }
+.bar::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--black); clip-path: polygon(0 10px, 100% 0, 100% 100%, 0 100%); }
+.bar > * { min-height: 0; }
+
+.status { display: flex; align-items: center; align-self: stretch; gap: 26px; font-variant-numeric: tabular-nums; }
+.time { font-size: 30px; font-weight: 750; font-stretch: 84%; line-height: 1; min-width: 2.6ch; position: relative; }
+.time[data-low] { margin-right: .3em; } /* o +30 cabe ao lado do relógio */
+.time[data-low="true"] { color: #ff3b52; }
+.time small { position: absolute; left: 100%; top: -.12em; font-size: .5em; color: var(--white); animation: ganho 1.5s both; }
+@keyframes ganho { 0% { opacity: 0; transform: translateY(12px); } 20%, 70% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-10px); } }
+.threats { display: flex; align-items: center; gap: 8px; font-size: 24px; line-height: 1; }
+.threats .icon { color: var(--red); width: 22px; height: 22px; }
+.threats b { font-weight: 750; font-stretch: 84%; }
+
+.middle { display: grid; justify-items: center; align-content: center; gap: 5px; text-align: center; }
+.speech { font-size: 17px; line-height: 1.32; }
+.speech p { animation: entrar .2s var(--swift); text-wrap: balance; }
+.who { color: var(--dim); margin-right: .55em; }
+.sentence + .speech { font-size: 15.5px; line-height: 1.2; }
+@keyframes entrar { from { opacity: 0; transform: translateY(7px); } }
+
+.tools { display: flex; justify-content: flex-end; align-items: center; gap: 6px; }
+.tool { position: relative; display: flex; align-items: center; gap: 9px; min-height: 48px; padding: 0 14px; font-weight: 700; font-stretch: 94%; white-space: nowrap; transition: background-color .12s, color .12s, opacity .12s; }
+.tool > * { flex: none; min-width: max-content; }
+.tool .icon { width: 22px; height: 22px; min-width: 0; }
+.tool:disabled { opacity: .34; }
+.tool:focus-visible, .hands button:focus-visible { outline: 2px solid var(--white); outline-offset: -3px; }
+.tool .left { font-weight: 700; color: var(--dim); }
+.tool[aria-pressed="true"] { background: var(--white); color: var(--black); clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+.tool.pause span { display: none; }
+@media (hover: hover) { .tool:not(:disabled):not([aria-pressed="true"]):hover { background: #262626; } }
+.tool.prove::before { content: ""; position: absolute; left: 12px; right: 12px; bottom: 5px; height: 3px; background: var(--red); transform: scaleX(0); transform-origin: 0 50%; transition: transform .3s var(--swift); }
+.tool.prove[data-lit="true"]::before { transform: none; }
+.tool.prove[data-lit="true"] .icon { color: #ff4b60; }
+.tool.ask { font-size: 22px; font-weight: 850; min-width: 44px; justify-content: center; color: var(--soft); }
+.tool[data-call="true"] { background: var(--red); animation: chamar .62s infinite alternate steps(2, jump-none); }
+.threats[data-over="true"] b { color: #ff3b52; }
+@keyframes chamar { from { background: var(--red); color: #fff; } to { background: #fff; color: #000; } }
+
+.bar { transition: translate .3s var(--swift); }
+.bar[data-over="true"] { translate: 0 100%; }
+.bar[data-over="true"] .status { visibility: hidden; }
+
+/* ---- duelo: um xis por ameaça que falta; acende o lado de quem joga ---- */
+.bar[data-kind="duel"] { grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 26px; }
+.side { --slot: clamp(13px, calc(208px / var(--goal) - 3px), 24px); position: relative; display: grid; grid-template-columns: auto auto; align-items: center; gap: 5px 14px; font-variant-numeric: tabular-nums; opacity: .55; transition: opacity .35s; }
+.side[data-turn="true"] { opacity: 1; }
+.side::before { content: ""; position: absolute; left: 0; right: 0; top: -13px; height: 5px; background: var(--red); transform: skewX(-24deg) scaleX(0); transform-origin: 0 50%; transition: transform .35s var(--swift); }
+.side[data-turn="true"]::before { transform: skewX(-24deg); }
+.side .name { grid-column: 1 / -1; font-size: 15px; font-weight: 700; line-height: 1; }
+.side b { font-size: 36px; font-weight: 800; font-stretch: 84%; line-height: .9; min-width: 1.15ch; animation: ponto .34s var(--swift); }
+@keyframes ponto { from { transform: scale(1.55); } }
+.slots { display: flex; gap: 3px; }
+.slots i { width: var(--slot); height: var(--slot); color: #474747; }
+.slots .icon { width: 100%; height: 100%; }
+.slots path, .flight path { stroke: currentColor; stroke-width: 1.3; stroke-linejoin: round; }
+.you .slots i[data-on="true"] { color: #e8203a; }
+.her .slots i[data-on="true"] { color: var(--white); }
+.side.her { justify-items: end; }
+.side.her b { order: 2; text-align: right; }
+.side.her .slots { order: 1; flex-direction: row-reverse; }
+.side.her::before { background: var(--white); transform-origin: 100% 50%; }
+.flight { position: fixed; z-index: 4; left: -12px; top: -12px; width: 24px; height: 24px; pointer-events: none !important; will-change: transform; }
+.flight .icon { width: 100%; height: 100%; }
+.flight.you { color: #e8203a; }
+.flight.her { color: var(--white); filter: drop-shadow(0 0 1.5px #000); }
+
+/* ---- fios: pendurados na borda de cima ---- */
+.yarn { display: flex; align-items: flex-start; align-self: flex-start; gap: 1px; margin-top: var(--edge, -2px); }
+.yarn svg { display: block; overflow: visible; fill: none; stroke-linecap: round; }
+.spare { width: 14px; height: 40px; }
+.rope { stroke: var(--red); stroke-width: 4.4; }
+.ply { stroke: #6d0815; stroke-width: 1.1; }
+.spare circle { fill: var(--red); }
+.spare .end { stroke: var(--red); stroke-width: 1.7; }
+.spare g { transform-box: fill-box; transform-origin: 50% 0; }
+.spare[data-on="true"] { animation: torcer .5s var(--swift); transform-origin: 50% 0; }
+@keyframes torcer { from { transform: translateX(-16px) scale(2.2, .7); } }
+.spare[data-on="false"] g { opacity: 0; transition: transform .7s cubic-bezier(.5, 0, .9, .6), opacity .16s .54s; }
+.spare[data-on="false"] .tail { transform: translate(9px, 92px) rotate(64deg); }
+.spare[data-on="false"] .stub { transform: scaleY(.2); transition-duration: .22s; transition-delay: 0s, .1s; }
+.strands { display: flex; margin-right: 7px; }
+.strand { width: 10px; height: 32px; }
+.strand .wait { stroke: #5c5c5c; stroke-width: 1.5; }
+.strand .red { stroke: var(--red); stroke-width: 2.1; }
+.strand[data-on="true"] .red { animation: chegar .3s var(--swift); }
+@keyframes chegar { from { stroke-width: 6; stroke: #fff; } }
+.strand[data-on="false"] .red { opacity: 0; transform: translate(5px, 60px) rotate(18deg); transition: transform .5s cubic-bezier(.5, 0, .9, .6), opacity .14s .36s; }
+.strands[data-full="true"] .red { animation: juntar .4s .12s both ease-in; }
+.strands[data-full="true"] .strand:nth-child(1) { --go: 10px; }
+.strands[data-full="true"] .strand:nth-child(3) { --go: -10px; }
+@keyframes juntar { to { transform: translateX(var(--go, 0)); stroke-width: 3.4; } }
+.flight.string { width: 8px; left: -4px; }
+.flight.string svg { display: block; width: 100%; height: 100%; fill: none; stroke: var(--red); stroke-width: 2.1; stroke-linecap: round; overflow: visible; }
+
+/* ---- a frase da prova: o que falta pulsa ---- */
+.bar[data-proving="true"], .bar.lesson { grid-template-columns: minmax(max-content, 1fr) minmax(0, 720px) minmax(max-content, 1fr); }
+.bar[data-proving="true"] .hands { display: none; }
+.sentence { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 10px; padding-bottom: 5px; font-size: 18px; font-weight: 600; animation: entrar .18s var(--swift); }
+.slot { position: relative; width: 32px; height: 32px; border: 2px dashed #6d6d6d; }
+.slot[data-full="true"] { border: 0; background: #0d0d0d; box-shadow: inset 0 0 0 2px #fff, inset -5px -5px 0 2px #5a5a5a; animation: carimbar .2s var(--swift); }
+.slot[data-marks]::before { content: ""; position: absolute; inset: 6px 8px 9px 6px; --traco: linear-gradient(114deg, transparent 43%, #d0d0d0 44% 56%, transparent 57%); background: var(--traco) 50% 0 / 9px 100% no-repeat; animation: riscar-casa .16s .12s backwards var(--swift); }
+.slot[data-marks="3"]::before { background: var(--traco) 0 60% / 8px 82% no-repeat, var(--traco) 50% 0 / 9px 100% no-repeat, var(--traco) 100% 40% / 8px 78% no-repeat; }
+@keyframes riscar-casa { from { transform: scaleY(0); } }
+.answers { display: flex; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
+.answers button { position: relative; display: flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 16px; background: #2a2a2a; font-weight: 750; transition: background-color .12s, color .12s, opacity .15s; }
+.answers button:disabled:not([aria-pressed="true"]) { opacity: .45; }
+.answers button + button { margin-left: 2px; }
+.answers .icon { width: 15px; height: 15px; color: #ff4b60; }
+.answers i { width: 13px; height: 13px; background: currentColor; }
+.answers button[aria-pressed="true"] { background: var(--white); color: var(--black); }
+.answers button[aria-pressed="true"] .icon { color: var(--red); }
+.answers button[data-call="true"] { animation: chamar .62s infinite alternate steps(2, jump-none); }
+.answers button:focus-visible, .clue:focus-visible { outline: 2px solid var(--red); outline-offset: -3px; }
+.clues { display: inline-flex; gap: 5px; }
+.clue { display: grid; place-items: center; min-width: 34px; height: 34px; padding: 0 6px; background: var(--white); color: var(--black); font-weight: 850; font-stretch: 84%; font-size: 21px; line-height: 1; animation: carimbar .2s var(--swift); }
+.clue[data-loose="true"] { opacity: .3; translate: 0 5px; transition: opacity .2s, translate .2s ease-in; }
+.clue.empty { background: none; border: 2px dashed #6d6d6d; }
+.clue.empty[data-extra="true"] { opacity: .5; }
+.sign { position: relative; min-height: 46px; padding: 0 22px; margin-right: 4px; background: var(--red); font-weight: 800; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); transition: background-color .12s, color .12s; }
+.sign:disabled { background: #242424; color: #777; }
+.sign:not(:disabled) { animation: pronta .3s var(--swift); }
+@keyframes pronta { from { background: #fff; color: var(--red); transform: scale(1.12); } }
+.sign[data-call="true"]:not(:disabled) { animation: chamar .62s infinite alternate steps(2, jump-none); }
+.sign:focus-visible { outline: 2px solid var(--white); outline-offset: -4px; }
+.sentence[data-missing="cell"] .slot, .sentence[data-missing="clue"] .clue.empty { animation: piscar 1s infinite alternate ease-in-out; }
+/* as quatro vagas cheias e ainda falta algo: uma delas tem que sair */
+.sentence[data-missing="clue"] .clues[data-full="true"] .clue { animation: sobrar 1s infinite alternate ease-in-out; }
+@keyframes sobrar { to { opacity: .55; } }
+.clues[data-crowded="true"] { animation: sacudir .3s; }
+.sentence[data-missing="answer"] .answers button:not(:disabled) { animation: piscar-fundo 1s infinite alternate ease-in-out; }
+@keyframes piscar { to { border-color: var(--red); color: var(--red); background: rgb(211 18 42 / .22); } }
+@keyframes piscar-fundo { to { background: #5b1a22; } }
+@keyframes carimbar { from { transform: scale(1.7); } }
+/* aceita: um fio costura a frase inteira. recusada: risca a resposta */
+.sentence::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--red); transform: scaleX(0); transform-origin: 0 50%; }
+.sentence[data-outcome="proven"]::after { transform: none; transition: transform .35s var(--swift); }
+.sentence[data-outcome="proven"] .answers button[aria-pressed="true"] { background: var(--red); color: #fff; }
+.sentence[data-outcome="proven"] .answers .icon { color: #fff; }
+.sentence[data-outcome="refuted"] .answers button[aria-pressed="true"]::after { content: ""; position: absolute; left: 6px; right: 6px; top: calc(50% - 1px); height: 3px; background: var(--red); animation: riscar .22s var(--swift); }
+.sign[data-miss="true"] { animation: sacudir .3s; }
+.sign[data-miss="true"]::after { content: ""; position: absolute; left: 10px; right: 10px; top: calc(50% - 1px); height: 3px; background: var(--red); animation: riscar .22s var(--swift); }
+@keyframes riscar { from { transform: scaleX(0); } }
+@media (hover: hover) { .answers button:not([aria-pressed="true"]):not(:disabled):hover { background: #444; } .clue:not(.empty):not(:disabled):hover { background: #ffb9c1; } .sign:not(:disabled):hover { background: var(--white); color: var(--black); } }
+
+/* ---- letreiro da fase ---- */
+.card { position: absolute; inset: 0; pointer-events: none !important; display: grid; align-items: center; animation: sumir var(--length) both; }
+@keyframes sumir { 0%, 99% { visibility: visible; } 100% { visibility: hidden; } }
+.band { display: flex; align-items: center; justify-content: space-between; gap: 5vw; background: var(--strip); padding: clamp(26px, 5vh, 54px) 8vw clamp(30px, 6vh, 64px); animation: faixa var(--length) both var(--swift); }
+@keyframes faixa {
+  0% { clip-path: polygon(0 12%, 0 0, 0 88%, 0 100%); }
+  16%, 82% { clip-path: polygon(0 12%, 100% 0, 100% 88%, 0 100%); }
+  100% { clip-path: polygon(100% 0, 100% 0, 100% 88%, 100% 88%); }
+}
+.band p { animation: texto var(--length) both var(--swift); }
+@keyframes texto { 0%, 8% { opacity: 0; transform: translateX(-60px); } 26% { opacity: 1; transform: none; } 82% { opacity: 1; transform: translateX(14px); } 100% { opacity: 0; transform: translateX(90px); } }
+.band .where { font-size: clamp(16px, 1.7vw, 24px); font-weight: 500; color: var(--soft); }
+.band .name { font-size: clamp(46px, 9vw, 148px); font-weight: 900; font-stretch: 70%; line-height: .9; letter-spacing: -.018em; margin-top: 4px; text-wrap: balance; }
+
+/* na torre, o letreiro mostra como ela conta: as ameaças caem e o número sobe */
+.card .reach { width: auto; height: clamp(104px, 25vh, 230px); margin-right: 3vw; }
+.card .reach .around { animation: entrar .3s .5s var(--swift) both; }
+.card .reach .found { transform-box: fill-box; transform-origin: center; animation: cair .24s calc(.95s + var(--k) * .42s) var(--swift) both; }
+@keyframes cair { from { opacity: 0; scale: 2.6; } }
+.card .reach text { opacity: 0; animation: ver .42s calc(1.05s + var(--k) * .42s) steps(1); }
+.card .reach text:last-of-type { animation-fill-mode: forwards; }
+@keyframes ver { from, to { opacity: 1; } }
+@media (max-aspect-ratio: 105/100) {
+  .band { flex-direction: column; align-items: flex-start; gap: 24px; }
+  .card .reach { height: min(44vw, 24vh); margin: 0; }
+}
+
+/* ---- aula ---- */
+.lead { display: flex; align-items: center; align-self: stretch; gap: 26px; }
+.part p { font-size: 18px; font-weight: 750; font-stretch: 88%; animation: entrar .25s var(--swift); }
+.part span { display: flex; gap: 4px; margin-top: 7px; }
+.part i { width: 18px; height: 4px; background: #333; transform: skewX(-9deg); transition: background-color .2s; }
+.part i[data-on="true"] { background: var(--red); }
+.middle[data-slip="true"] > * { animation: sacudir .3s; }
+@keyframes sacudir { 25% { translate: -5px 0; } 75% { translate: 5px 0; } }
+.gesture { display: flex; align-items: center; gap: 16px; font-size: 20px; font-weight: 700; animation: entrar .25s var(--swift); }
+.gesture-icon { width: 54px; height: 54px; fill: none; stroke: var(--white); stroke-width: 2.6; stroke-linejoin: round; }
+.mouse .left, .mouse .right { stroke: none; }
+.mouse.tap .left, .mouse.mark .right { fill: var(--red); animation: apertar 1s infinite; }
+@keyframes apertar { 0%, 55% { opacity: 1; } 70%, 85% { opacity: .15; } }
+.finger path { fill: var(--black); }
+.finger .ring { stroke: var(--red); stroke-width: 3.2; stroke-dasharray: 1; }
+.finger.tap .ring { animation: tocar 1.1s infinite; transform-origin: 19px 15px; }
+.finger.mark .ring { animation: segurar 1.5s infinite; }
+@keyframes tocar { 0%, 30% { transform: scale(.3); opacity: 1; } 80%, 100% { transform: scale(1.25); opacity: 0; } }
+@keyframes segurar { 0%, 10% { stroke-dashoffset: 1; } 70%, 100% { stroke-dashoffset: 0; } }
+
+/* numa tela larga a frase não quebra em duas linhas: vai perdendo palavras */
+@media (max-width: 1500px) and (min-aspect-ratio: 105/100) { .bar[data-proving="true"], .bar.lesson { grid-template-columns: auto minmax(0, 1fr) auto; } }
+@media (max-width: 1365px) and (min-aspect-ratio: 105/100) { .sentence .word:not(.why) { display: none; } }
+@media (max-width: 1270px) and (min-aspect-ratio: 105/100) { .sentence .word { display: none; } }
+
+@media (max-width: 1180px) and (min-aspect-ratio: 105/100) {
+  .bar { grid-template-columns: auto minmax(0, 1fr) auto; gap: 16px; }
+  .bar[data-proving="true"] :is(.pause, .prove[aria-pressed="true"] span) { display: none; }
+  .bar[data-proving="true"] .status { gap: 16px; }
+  .sentence { gap: 4px 8px; font-size: 17px; }
+  .tool { padding: 0 10px; }
+  .bar[data-kind="duel"] { gap: 16px; }
+  .side { --slot: clamp(11px, calc(164px / var(--goal) - 3px), 20px); }
+  .part i { width: 9px; }
+  .part span { gap: 3px; }
+}
+
+/* ---- celular em pé: tempo em cima, frase e ferramentas embaixo ---- */
+@media (max-aspect-ratio: 105/100) {
+  .bar { grid-template: minmax(0, 1fr) 54px / minmax(0, 1fr); gap: 4px; padding: 14px 12px calc(6px + env(safe-area-inset-bottom)); }
+  .status { --edge: -8px; position: fixed; top: calc(10px + env(safe-area-inset-top)); left: 12px; gap: 16px; background: var(--black); padding: 8px 22px 8px 12px; clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 100%, 0 100%); }
+  .time { font-size: 24px; }
+  .threats { font-size: 21px; }
+  .speech { font-size: 15.5px; padding: 0 6px; }
+  .sentence + .speech { font-size: 14.5px; }
+  .tools { justify-content: space-between; gap: 4px; }
+  .tool { flex-direction: column; gap: 2px; font-size: 13px; padding: 0 8px; min-width: 58px; min-height: 50px; justify-content: center; }
+  .tool .left { position: absolute; top: 3px; right: 8px; font-size: 13px; }
+  .tool.pause span { display: block; }
+  .tool.ask { position: fixed; top: calc(10px + env(safe-area-inset-top)); right: 12px; min-width: 48px; background: var(--black); color: var(--white); clip-path: polygon(9px 0, 100% 0, 100% 100%, 0 100%); }
+  .sentence { font-size: 15px; gap: 5px 7px; }
+  .answers button { padding: 0 10px; min-height: 40px; }
+  .slot { width: 30px; height: 30px; }
+  .clue { height: 36px; min-width: 34px; }
+  /* provando, a frase ocupa o lugar das ferramentas que não servem agora */
+  .bar[data-proving="true"] { grid-template: minmax(0, 1fr) 48px / minmax(0, 1fr) auto; gap: 2px 8px; }
+  .bar[data-proving="true"] .middle { display: contents; }
+  .bar[data-proving="true"] .sentence { grid-column: 1 / -1; align-self: center; margin: 0; }
+  .bar[data-proving="true"] .speech { grid-row: 2; align-self: center; text-align: left; }
+  .bar[data-proving="true"] .tools { grid-row: 2; grid-column: 2; }
+  .bar[data-proving="true"] .pause { display: none; }
+  .bar[data-proving="true"] .tool { flex-direction: row; font-size: 16px; gap: 8px; padding: 0 14px; min-width: 50px; min-height: 44px; }
+  .bar[data-proving="true"] .tool.prove[aria-pressed="true"] span { display: none; }
+  .sign { min-height: 44px; }
+  .bar[data-kind="duel"] { grid-template: 30px 30px minmax(0, 1fr) / minmax(0, 1fr) auto; gap: 4px 10px; }
+  .bar[data-kind="duel"] .middle { grid-column: 1 / -1; grid-row: 3; }
+  .bar[data-kind="duel"] .tools { grid-row: 1 / 3; grid-column: 2; }
+  .side, .side.her { --slot: clamp(9px, calc((100vw - 262px) / var(--goal) - 2px), 19px); grid-row: 1; grid-template-columns: 58px 26px auto; justify-content: start; justify-items: start; gap: 0 6px; }
+  .side.her { grid-row: 2; }
+  .side .name { grid-column: auto; font-size: 14px; }
+  .side b { font-size: 24px; }
+  .side.her b, .side.her .slots { order: 0; }
+  .side.her .slots { flex-direction: row; }
+  .slots { gap: 2px; }
+  .side::before, .side.her::before { left: -12px; right: auto; top: 3px; bottom: 3px; width: 5px; height: auto; transform: scaleY(0); }
+  .side[data-turn="true"]::before { transform: none; }
+  .bar.lesson { grid-template: 1fr auto / minmax(0, 1fr) auto; align-items: center; }
+  /* os fios ficam na etiqueta do alto, como na partida; a fala, no lugar do nome */
+  .lesson .middle { display: contents; }
+  .lesson .middle > * { grid-column: 1 / -1; grid-row: 1; justify-self: center; }
+  .lesson .middle .speech { grid-column: 1; grid-row: 2; justify-self: start; text-align: left; }
+  .lesson:has(.speech p) .part { visibility: hidden; }
+  .lesson .lead { grid-column: 1; grid-row: 2; padding: 0 4px; }
+  .lesson .yarn { position: fixed; top: calc(10px + env(safe-area-inset-top)); left: 12px; margin: 0; padding: 0 16px 0 12px; height: 54px; background: var(--black); clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 100%, 0 100%); }
+  .lesson .part p { font-size: 16px; }
+  .lesson .tool { flex-direction: row; font-size: 16px; gap: 8px; padding: 0 14px; }
+  .lesson .tool.pause { min-width: 46px; padding: 0; }
+  .gesture-icon { width: 50px; height: 50px; }
+}
+@media (max-aspect-ratio: 105/100) and (max-width: 339px) {
+  .sentence .word { display: none; }
+  .sentence + .speech { font-size: 12.5px; padding: 0; }
+}
+.hands { display: flex; background: #1d1d1d; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+.hands button { min-height: 46px; padding: 0 16px; font-weight: 700; font-size: 15px; color: var(--soft); }
+.hands button[aria-pressed="true"] { background: var(--white); color: var(--black); }
+
+@media (max-height: 520px) and (min-aspect-ratio: 105/100) {
+  .bar { padding-top: 6px; gap: 12px; }
+  .time { font-size: 22px; }
+  .threats { font-size: 19px; }
+  .status { gap: 14px; }
+  .speech, .sentence + .speech { font-size: 14px; line-height: 1.2; }
+  .sentence { font-size: 14px; gap: 3px 7px; padding-bottom: 3px; flex-wrap: nowrap; white-space: nowrap; }
+  .answers button { min-height: 32px; padding: 0 10px; }
+  .slot { width: 26px; height: 26px; }
+  .clue { height: 28px; min-width: 28px; font-size: 17px; }
+  .tool span { display: none; }
+  .tool { min-height: 44px; }
+  .lesson .tool span { display: inline; }
+  .hands button { min-height: 42px; padding: 0 12px; }
+  .sign { min-height: 42px; padding: 0 15px; font-size: 15px; }
+  .gesture-icon { width: 42px; height: 42px; }
+  .part p { font-size: 15px; }
+  .part i { width: 5px; }
+}
+@media (max-height: 520px) and (max-width: 960px) and (min-aspect-ratio: 105/100) {
+  .sentence { gap: 3px 10px; }
+  .answers button { padding: 0 9px; gap: 5px; }
+  .tool { padding: 0 8px; }
+  .tool.ask { min-width: 34px; }
+  .lead { gap: 14px; }
+}
+@media (max-height: 520px) and (max-width: 760px) and (min-aspect-ratio: 105/100) {
+  .bar[data-proving="true"] .threats, .sentence:not([data-missing="clue"]) .clue.empty[data-extra="true"] { display: none; }
+  .time[data-low] { margin-right: 0; }
+  .time small { left: 0; top: -1.25em; }
+  .bar[data-proving="true"] { gap: 5px; padding-inline: 10px; }
+  .bar[data-proving="true"] :is(.sign, .tool) { padding: 0 8px; }
+  .sentence { gap: 3px 7px; }
+  .bar.lesson { gap: 8px; padding-inline: 10px; }
+  .lesson .lead { gap: 6px; }
+  .lesson .part p { font-size: 13px; }
+  .lesson .part i { width: 4px; }
+  .lesson :is(.sign, .tool) { padding: 0 9px; }
+}
+/* os menores celulares deitados */
+@media (max-height: 520px) and (max-width: 700px) and (min-aspect-ratio: 105/100) { .lesson:has(.sentence) .part { display: none; } }
+@media (max-height: 520px) and (max-width: 660px) and (min-aspect-ratio: 105/100) {
+  .bar, .bar[data-proving="true"] { gap: 5px; padding-inline: 8px; }
+  .bar:not([data-proving="true"]) :is(.status, .tools) { gap: 8px; }
+  .bar:not([data-proving="true"]) .tool { padding: 0 4px; }
+  .answers .icon, .answers i { display: none; }
+  .hands button { padding: 0 7px; font-size: 14px; }
+  .speech, .sentence + .speech { font-size: 13px; }
+}
+@media (max-height: 520px) and (max-width: 600px) and (min-aspect-ratio: 105/100) {
+  .sentence { gap: 3px 4px; font-size: 13px; }
+  .answers button { padding: 0 7px; }
+  .clues { gap: 3px; }
+  .clue { min-width: 23px; padding: 0 3px; }
+  .bar[data-proving="true"] :is(.sign, .tool) { padding: 0 5px; }
+}

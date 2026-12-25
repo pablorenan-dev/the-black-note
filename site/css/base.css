@@ -1,0 +1,99 @@
+/* Preto, branco e um vermelho. Toda borda é um corte na mesma inclinação. */
+@font-face { font-family: Archivo; src: url(../fonts/archivo.woff2) format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
+@font-face { font-family: "Grenze Gotisch"; src: url(../fonts/grenze-gotisch.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "La Belle Aurore"; src: url(../fonts/la-belle-aurore.woff2) format("woff2"); font-display: swap; }
+
+:root {
+  color-scheme: dark;
+  --black: #000;
+  /* Faixa inteira sobre a cena. Quase opaca de propósito: sem placa de vídeo o Chrome corta o lado errado da tela embaixo de uma faixa opaca. */
+  --strip: rgb(0 0 0 / .996);
+  --white: #fff;
+  --soft: #c4c4c4;
+  --dim: #969696;
+  --line: #3b3b3b;
+  --red: #d3122a;
+  --bar: 84px;
+  --slant: 11vh;
+  --gutter: 5px;
+  --swift: cubic-bezier(.2, .8, .2, 1);
+}
+
+*, *::before, *::after { box-sizing: border-box; min-width: 0; }
+html, body { height: 100%; margin: 0; background: var(--black); overflow: hidden; overscroll-behavior: none; }
+body { color: var(--white); font: 400 16px/1.45 Archivo, "Helvetica Neue", Arial, sans-serif; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+h1, h2, h3, p, ul, dl, dd { margin: 0; padding: 0; }
+ul { list-style: none; }
+b, strong { font-weight: 700; }
+button, input { font: inherit; color: inherit; }
+button { border: 0; background: none; padding: 0; cursor: pointer; touch-action: manipulation; }
+button:disabled { cursor: default; }
+[hidden] { display: none !important; }
+
+#palco { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#palco:focus { outline: none; }
+#jogo { position: fixed; inset: 0; pointer-events: none; }
+#jogo > * { pointer-events: auto; }
+
+.icon { width: 1.25em; height: 1.25em; fill: currentColor; flex: none; display: block; }
+.icon .ring, .icon.strings path { fill: none; stroke: currentColor; stroke-width: 2.2; }
+.icon.strings circle { fill: currentColor; stroke: none; }
+.apple { fill: #3d3d3d; }
+.apple.on { fill: var(--red); }
+.apple .shine { fill: none; stroke: #fff; stroke-width: 1.7; stroke-linecap: round; }
+.shape { display: block; fill: currentColor; }
+
+/* ---- botões ---- */
+.play { --cut: 14px; background: var(--red); color: #fff; font-weight: 800; font-stretch: 88%; font-size: 21px; line-height: 1; min-height: 54px; padding: 0 38px 0 30px; clip-path: polygon(0 0, 100% 0, calc(100% - var(--cut)) 100%, 0 100%); transition: background-color .12s, color .12s; }
+.play.small { min-height: 44px; font-size: 18px; padding: 0 30px 0 22px; --cut: 11px; }
+.play:focus-visible { outline: 2px solid #fff; outline-offset: -6px; }
+.link { font-weight: 600; min-height: 44px; padding: 0 2px; text-align: left; }
+.link { background: linear-gradient(var(--red), var(--red)) no-repeat 0 calc(50% + .78em) / 0 2px; transition: background-size .22s var(--swift); }
+.link:focus-visible, .link[aria-pressed="true"] { background-size: 100% 2px; }
+.link:focus-visible { outline: 2px solid var(--white); outline-offset: 2px; }
+@media (hover: hover) {
+  .play:hover { background: #fff; color: #000; }
+  .link:hover { background-size: 100% 2px; }
+}
+
+/* ---- faixa preta com corte inclinado e a calha branca ---- */
+.slab { position: absolute; inset: 0 auto 0 0; width: clamp(430px, 41vw, 640px); isolation: isolate; padding: clamp(22px, 4.4vh, 44px) calc(var(--slant) + 26px) clamp(24px, 5vh, 52px) clamp(26px, 3.4vw, 56px); display: flex; flex-direction: column; outline: none; }
+.slab::before, .slab::after { content: ""; position: absolute; inset: 0; z-index: -1; }
+.slab::before { background: var(--white); clip-path: polygon(0 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%); }
+.slab::after { background: var(--black); clip-path: polygon(0 0, calc(100% - var(--gutter)) 0, calc(100% - var(--slant) - var(--gutter)) 100%, 0 100%); }
+.slab h2 { font-size: clamp(36px, 4.3vw, 62px); font-weight: 850; font-stretch: 76%; line-height: .94; letter-spacing: -.012em; text-wrap: balance; }
+.line { color: var(--soft); font-size: 17px; margin-top: 14px; max-width: 36ch; text-wrap: pretty; }
+.go { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 26px; margin-top: 24px; }
+
+/* ---- capa de carregamento: o fio cresce até a tesoura ---- */
+#capa { --feito: 0; position: fixed; inset: 0; z-index: 5; background: var(--black); display: grid; place-content: center; justify-items: center; gap: 26px; text-align: center; transition: opacity .7s, visibility .7s; }
+#capa[data-state="pronto"] { opacity: 0; visibility: hidden; }
+#capa .marca { font: 800 clamp(54px, 11vw, 108px)/.8 "Grenze Gotisch", serif; }
+#capa .fio { width: min(58vw, 460px); height: 24px; position: relative; }
+#capa .fio i { position: absolute; left: 0; top: 11px; height: 2px; width: 100%; background: var(--red); transform-origin: 0 50%; transform: scaleX(var(--feito)); transition: transform .3s; }
+#capa .fio svg { position: absolute; left: calc(var(--feito) * 100%); top: 1px; width: 28px; height: 22px; transition: left .3s; }
+#capa .aviso { max-width: 44ch; padding: 0 20px; color: var(--soft); }
+#capa .aviso b { display: block; color: var(--white); font-size: 20px; margin-bottom: 6px; }
+#capa[data-state="erro"] .fio { display: none; }
+
+/* ---- celular em pé: a faixa deita e sobe do rodapé ---- */
+@media (max-aspect-ratio: 105/100) {
+  :root { --slant: 0px; --lean: 26px; }
+  .slab { inset: auto 0 0 0; width: auto; max-height: 84%; padding: calc(var(--lean) + 22px) 22px calc(22px + env(safe-area-inset-bottom)); }
+  .slab::before { clip-path: polygon(0 var(--lean), 100% 0, 100% 100%, 0 100%); }
+  .slab::after { clip-path: polygon(0 calc(var(--lean) + var(--gutter)), 100% var(--gutter), 100% 100%, 0 100%); }
+  .slab h2 { font-size: clamp(34px, 10vw, 56px); }
+  .line { font-size: 16px; margin-top: 10px; max-width: 46ch; }
+  .go { margin-top: 18px; }
+}
+/* celular deitado */
+@media (max-height: 520px) and (min-aspect-ratio: 105/100) {
+  .slab { width: clamp(330px, 48vw, 460px); padding: 16px calc(var(--slant) + 20px) 16px 22px; }
+  .slab h2 { font-size: 30px; }
+  .line { font-size: 14px; margin-top: 6px; line-height: 1.35; }
+  .go { margin-top: 10px; gap: 0 20px; }
+  .play { min-height: 44px; font-size: 18px; padding: 0 28px 0 20px; }
+}
+
+[data-motion="calm"] *, [data-motion="calm"] *::before, [data-motion="calm"] *::after { animation-duration: .01s !important; animation-delay: 0s !important; transition-duration: .01s !important; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

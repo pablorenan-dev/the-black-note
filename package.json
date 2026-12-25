@@ -1,0 +1,19 @@
+{
+  "name": "the-black-note",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Campo minado de dedução em 3D, em preto, branco e vermelho, com duelos contra Átropos.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "test": "node --test tests/engine.test.mjs",
+    "test:e2e": "node tests/e2e.mjs",
+    "test:monkey": "node tests/monkey.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}
