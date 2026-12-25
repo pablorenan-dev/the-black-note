@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 import base64, json
 import numpy as np
 def b64(a, t): return base64.b64encode(np.ascontiguousarray(a).astype(t).tobytes()).decode()

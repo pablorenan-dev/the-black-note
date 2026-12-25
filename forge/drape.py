@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Simulacao de tecido no Blender: a roupa nasce ajustada ao corpo em repouso e
 acompanha o corpo ate a pose, criando dobras de verdade."""
 import struct, tempfile, os

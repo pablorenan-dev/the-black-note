@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Casaco do investigador: superficie do traje inflada, simulada ate a pose."""
 from pathlib import Path
 import numpy as np

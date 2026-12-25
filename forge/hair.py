@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Cabelo em mechas: cada mecha e uma lamina curva que nasce no couro cabeludo."""
 import numpy as np
 import human as H

@@ -78,6 +78,6 @@ npm run test:monkey   # mexe em tudo ao acaso e confere se nada fica incoerente
 
 ## Créditos
 
-Feito com [three.js](https://threejs.org), [React](https://react.dev) e [htm](https://github.com/developit/htm), com as fontes Archivo, Grenze Gotisch e La Belle Aurore. A anatomia de partida dos personagens vem do [MakeHuman](https://github.com/makehumancommunity/makehuman). As licenças de tudo isso estão em [site/licenses.txt](site/licenses.txt).
+Feito com [three.js](https://threejs.org), [React](https://react.dev) e [htm](https://github.com/developit/htm), com as fontes Archivo, Grenze Gotisch e La Belle Aurore. A anatomia de partida dos personagens vem do [MakeHuman](https://github.com/makehumancommunity/makehuman). As licenças de tudo isso estão em [site/licenses.txt](site/licenses.txt). Os scripts de `forge/` usam a API do Blender e por isso estão sob a [GPL 3 ou posterior](forge/LICENSE).
 
 A atmosfera é inspirada em Death Note. Personagens, cenários, textos, músicas e sons são originais.

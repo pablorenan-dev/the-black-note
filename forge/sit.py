@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Pose do investigador a mesa: escreve com a direita, segura a pagina com a esquerda."""
 import numpy as np
 from scipy.optimize import least_squares

@@ -31,4 +31,4 @@ Com essas versões, os arquivos saem idênticos aos que estão em `site/models/`
 
 ## Licença
 
-O `bpy` é do Blender. Scripts que usam a API dele precisam ser GPL quando são publicados ([FAQ do Blender](https://www.blender.org/support/faq/)).
+Os scripts desta pasta estão sob a [GNU GPL](LICENSE), versão 3 ou posterior. O Blender exige isso de scripts publicados que usam a API dele ([FAQ do Blender](https://www.blender.org/support/faq/)). Vale para os scripts, não para os modelos que eles geram.

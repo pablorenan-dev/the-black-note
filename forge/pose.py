@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Pose por cinematica direta, com braços resolvidos por alvo (ombro, cotovelo, mao)."""
 import numpy as np
 

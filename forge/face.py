@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Rosto estilizado: deforma a cabeca realista para um desenho de anime adulto
 e gera os tracos de tinta (cilios, sobrancelhas, boca) como fitas sobre a pele."""
 import bpy  # precisa vir antes de mathutils

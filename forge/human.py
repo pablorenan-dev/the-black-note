@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Corpo humano parametrico a partir da malha base CC0 do MakeHuman/MPFB.
 Eixos: x = esquerda do personagem, y = cima, z = frente. Unidade: decimetro."""
 import gzip, json, os, re

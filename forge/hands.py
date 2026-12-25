@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Maos da entidade: compridas e finas, em tres poses. Origem no pulso,
 dedos para +z, palma para baixo (-y), polegar para -x (mao esquerda)."""
 from pathlib import Path

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Monta o investigador completo, ja na pose de escrita, e exporta para o jogo."""
 from pathlib import Path
 import numpy as np

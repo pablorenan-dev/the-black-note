@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Formato final dos modelos: JSON com vetores quantizados em base64."""
 import base64, json
 import numpy as np

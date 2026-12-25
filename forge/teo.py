@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 from pathlib import Path
 import numpy as np
 import human as H, face as F, hair as C, pack
