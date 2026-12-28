@@ -183,7 +183,6 @@ const TEMPER = {
   2: { anger: 0.66, loom: 0.45, snap: 1.4, shake: 0.25, maw: 0 },
   3: { anger: 0.86, loom: 0.8, snap: 0.8, shake: 0.6, maw: 0.14 },
   4: { anger: 1, loom: 1, snap: 0.45, shake: 1, maw: 0.36 },
-  bound: { anger: 1, loom: 0, snap: Infinity, shake: 0.35, maw: 0.2 }, // presa, no fim
 };
 const GROWN = 0.24; // quanto maior ela fica no último degrau
 const HEAD = 8.25; // altura da cabeça, em pé
@@ -288,7 +287,7 @@ export async function createAtropos({ tweens }) {
   const home = { left: V(2.7, 0.42, 3.2), right: V(-2.9, 3.0, 2.4) };
 
   const face = mask.material.uniforms;
-  const state = { level: 0, levelTo: 0, lean: 0, leanTo: 0, open: 0.16, openTo: 0.16, light: 1, lightTo: null, turn: 0, tilt: 0, nod: 0, blink: 3, mood: TEMPER[0], anger: 0, loom: 0, jolt: 0, maw: 0, mawTo: 0, crack: 0, crackTo: 0, snap: Infinity, idle: 0 };
+  const state = { level: 0, levelTo: 0, lean: 0, leanTo: 0, open: 0.16, openTo: 0.16, light: 1, lightTo: null, turn: 0, tilt: 0, nod: 0, blink: 3, mood: TEMPER[0], anger: 0, loom: 0, jolt: 0, maw: 0, mawTo: 0, crack: 0, crackTo: 0, snap: Infinity, idle: 0, doubt: 0, doubtFor: 0, doubtWay: 1 };
   const heard = { snap: null }; // quem quer saber quando a tesoura estala
   const focus = V(0, 0, 8);
   const goal = home.left.clone();
@@ -336,7 +335,9 @@ export async function createAtropos({ tweens }) {
     state.turn = approach(state.turn, THREE.MathUtils.clamp(Math.atan2(local.x, local.z), -0.8, 0.8) * 0.75, 1.8, dt);
     state.nod = approach(state.nod, THREE.MathUtils.clamp(-Math.atan2(local.y, Math.hypot(local.x, local.z)), -0.3, 0.75) * 0.7, 1.8, dt);
     state.tilt = approach(state.tilt, Math.sin(time * 0.27) * 0.16, 1, dt);
-    head.rotation.set(state.nod - state.jolt * 0.2, state.turn, state.tilt * (1 - state.anger) + shiver, 'YXZ');
+    state.doubtFor -= dt;
+    state.doubt = approach(state.doubt, state.doubtFor > 0 ? state.doubtWay : 0, 9, dt);
+    head.rotation.set(state.nod - state.jolt * 0.2, state.turn, (state.tilt + state.doubt * 0.42) * (1 - state.anger) + shiver, 'YXZ');
     face.uGaze.value.set(THREE.MathUtils.clamp(local.x * 0.12 - state.turn, -1, 1), Math.sin(time * 0.5) * 0.3);
     state.blink -= dt;
     face.uBlink.value = state.blink < 0.16 ? Math.sin((Math.max(0, state.blink) / 0.16) * Math.PI) : 0;
@@ -478,11 +479,19 @@ export async function createAtropos({ tweens }) {
       const { snap } = state.mood;
       if (snap === Infinity || state.snap === Infinity) state.snap = snap * 0.4;
     },
+    // desconfiança: a cabeça tomba de lado, para o lado contrário de onde olha
+    suspect() { Object.assign(state, { doubtFor: 1.1, doubtWay: state.turn > 0 ? -1 : 1, blink: 3 }); },
+    // presa, no fim: quieta se perdeu para o raciocínio, possessa se perdeu para a sorte
+    bind(degree) {
+      const { anger } = TEMPER[degree];
+      state.mood = { anger, loom: 0, snap: Infinity, shake: 0.1 + anger * 0.25, maw: degree >= 3 ? 0.2 : 0 };
+      state.snap = Infinity;
+    },
     // um acerto a mais: ela leva o golpe; no fim da paciência, a boca se rasga
     provoke: (degree) => { state.idle = 0; state.jolt = 0.35 + degree * 0.2; if (degree >= 3) state.mawTo = degree >= 4 ? 1 : 0.4; },
     crack: (count) => { state.crackTo = count; },
     mend: (on) => { face.uMend.value = on ? 1 : 0; },
-    calmDown() { Object.assign(state, { mood: TEMPER[0], anger: 0, loom: 0, jolt: 0, maw: 0, mawTo: 0, crack: 0, crackTo: 0, snap: Infinity }); },
+    calmDown() { Object.assign(state, { mood: TEMPER[0], anger: 0, loom: 0, jolt: 0, maw: 0, mawTo: 0, crack: 0, crackTo: 0, snap: Infinity, doubt: 0, doubtFor: 0 }); },
     onSnap: (listener) => { heard.snap = listener; },
     tiePoint: (name) => TIES[name](),
     headPoint: () => head.getWorldPosition(V()),

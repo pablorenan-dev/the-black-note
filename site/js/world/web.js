@@ -1,4 +1,4 @@
-// A teia: cada acerto seguido prende a Átropos com mais um fio de quem joga. Eles
+// A teia: cada vez que a sorte de quem joga dobra, mais um fio prende a Átropos. Eles
 // descem do alto da tela até o corpo dela e acompanham cada puxão. Quando a
 // sequência quebra, ela corta todos de uma vez.
 import * as THREE from '../../vendor/three.module.min.js';

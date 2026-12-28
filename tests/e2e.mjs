@@ -691,9 +691,21 @@ const LOSING = () => {
 };
 const threatOf = ({ mines, cells }, hit = true) => mines.findIndex((m, i) => Boolean(m) === hit && cells[i] === 0);
 
-test('sequência: conta do segundo acerto em diante, prende um fio por vez e o erro corta tudo', { storage: ALL }, async (g) => {
+// As ameaças que ainda restam, com a chance que cada uma tem à vista de quem joga.
+const CHANCES = async () => {
+  const { oddsOf } = await import('/site/js/engine/duel.js');
+  const { state } = jogo.app.ui.get().run;
+  return [...state.mines.keys()].filter((i) => state.mines[i] && state.cells[i] === 0).map((i) => ({ i, odds: oddsOf(state, i) }));
+};
+// O que a mesa mostra da raiva dela, e o que a regra pede.
+const MOOD = async () => {
+  const { temperOf, tiesOf } = await import('/site/js/story/temper.js');
+  const { log } = jogo.app.ui.get().run.state;
+  return { ties: jogo.world.web.size(), wanted: tiesOf(log), temper: temperOf(log) };
+};
+
+test('sequência: o contador conta do segundo acerto em diante, e o erro parte o número', { storage: ALL }, async (g) => {
   const { page } = g;
-  const web = () => page.evaluate(() => jogo.world.web.size());
   await g.app('play', '3-4');
   await g.tick(4);
   const { mines } = (await g.run()).state;
@@ -703,25 +715,55 @@ test('sequência: conta do segundo acerto em diante, prende um fio por vez e o e
     const { streak = null } = await g.run();
     assert.equal(streak?.hits ?? 0, k < 2 ? 0 : k);
     assert.equal(await page.locator('.streak').count(), k < 2 ? 0 : 1);
-    assert.equal(await web(), k - 1);
     if (k > 1) assert.equal(await page.locator('.streak .count b').innerText(), String(k));
   }
   assert.equal(await page.locator('.streak p').innerText().then((t) => t.split('\n')[0]), 'seguidas');
-  // outra janela no meio da sequência: a teia continua inteira
-  await page.setViewportSize({ width: 1000, height: 700 });
-  await page.evaluate(() => jogo.world.resize(1000, 700));
-  assert.equal(await web(), 4);
   await g.app('flip', threatOf((await g.run()).state, false));
   let cut = false;
   for (let k = 0; k < 8 && !cut; k++) { await g.tick(0.25); cut = (await g.run()).streak?.cut === true; }
   assert.equal(cut, true, 'o número se parte');
-  assert.equal(await web(), 0);
+  assert.equal(await page.evaluate(() => jogo.world.web.size()), 0);
   assert.equal(await page.locator('.streak .count b').count(), 2);
   await g.tick(1.5);
   assert.equal(await page.locator('.streak').count(), 0);
   const { state } = await g.run();
   assert.deepEqual(state.mines, mines, 'as ameaças não mudam de lugar');
   assert.equal(state.log.filter(({ by }) => by === 'you').length, 6);
+});
+
+test('Átropos: acertar o que dava para saber não prende nem irrita; no chute, prende e irrita', { storage: ALL }, async (g) => {
+  const { page } = g;
+  await g.app('play', '3-4');
+  await g.tick(4);
+  // uma mesa que já entrega três ou quatro ameaças: ainda sobra duelo para chutar
+  let sure = [];
+  const fits = () => sure.length === 3 || sure.length === 4;
+  for (let k = 0; k < 30 && !fits(); k++) {
+    if (k) { await g.app('restart'); await g.tick(2); }
+    sure = (await page.evaluate(CHANCES)).filter(({ odds }) => odds === 1);
+  }
+  assert.ok(fits(), 'mesa com três ou quatro ameaças à vista');
+  for (const { i } of sure) { await g.app('flip', i); await g.tick(1.5); }
+  assert.deepEqual(await page.evaluate(MOOD), { ties: 0, wanted: 0, temper: 0 });
+  assert.equal((await g.run()).streak.hits, sure.length, 'mas a sequência conta');
+  // e agora só o que não dava para saber, da menos provável em diante
+  let last = 0;
+  while (last < 3 && (await g.run()).state.status === 'playing') {
+    const [guess] = (await page.evaluate(CHANCES)).filter(({ odds }) => odds < 1).sort((a, b) => a.odds - b.odds);
+    if (!guess) break;
+    await g.app('flip', guess.i);
+    await g.tick(1.5);
+    const { ties, wanted, temper } = await page.evaluate(MOOD);
+    assert.equal(ties, wanted);
+    assert.ok(temper >= last);
+    last = temper;
+  }
+  assert.ok(last >= 3, `ela perde a pose (${last})`);
+  // outra janela no meio de tudo: a teia continua inteira
+  const { ties } = await page.evaluate(MOOD);
+  await page.setViewportSize({ width: 1000, height: 700 });
+  await page.evaluate(() => jogo.world.resize(1000, 700));
+  assert.equal(await page.evaluate(() => jogo.world.web.size()), ties);
 });
 
 test('virada: de 2 a 9 para a vitória vale as três maçãs e fica marcada na fase', { storage: ALL }, async (g) => {

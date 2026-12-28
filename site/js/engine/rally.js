@@ -4,8 +4,9 @@
 const NOTHING = { hits: 0, guesses: 0, odds: 1 };
 const longer = (run, { odds }) => ({ hits: run.hits + 1, guesses: run.guesses + (odds < 1 ? 1 : 0), odds: run.odds * (odds ?? 1) });
 
-// Todas as suas sequências, na ordem. A última pode ainda estar aberta.
-function runsOf(log) {
+// Todas as suas sequências, na ordem. A última pode ainda estar aberta. "guesses" são
+// os acertos em casas que não dava para saber; "odds", a chance de todos eles juntos.
+export function runsOf(log) {
   const runs = [NOTHING];
   for (const move of log) {
     if (move.by === 'you' && move.hit) runs.push(longer(runs.pop(), move));

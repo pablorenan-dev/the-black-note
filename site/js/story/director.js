@@ -2,8 +2,7 @@
 // reação. Só lê o que de fato aconteceu; nunca interfere no tabuleiro.
 import { FEWEST } from '../engine/deduction.js';
 import { summarize } from '../engine/game.js';
-import { currentRun } from '../engine/rally.js';
-import { caughtUp, temperOf } from './temper.js';
+import { caughtUp, temperOf, tiesOf, wasLucky } from './temper.js';
 
 // Quanto cada cena insiste em ser comentada: 3 sempre, 2 se houver um respiro,
 // 1 só quando todos estão quietos há algum tempo.
@@ -48,17 +47,19 @@ function openingScene(prev, next) {
   return risky ? { scene: verdict, sounds } : { sounds };
 }
 
-// No duelo, o que ela comenta depende do acerto, da sequência e da paciência dela.
-const BLIND = 0.5; // daqui para baixo, acertar foi chute
+// No duelo, o que ela comenta depende do acerto, da sorte e da paciência dela.
+const BLIND = 0.5; // daqui para baixo, o chute dá na vista
 
 export function readDuel(state, random = Math.random) {
   const { last, log } = state;
   if (last.by === 'her') return last.hit ? 'duelHers' : 'duelSlip';
-  if (!last.hit) return currentRun(log.slice(0, -1)).hits >= 3 ? 'duelBroke' : 'duelMiss';
+  if (!last.hit) return tiesOf(log.slice(0, -1)) ? 'duelBroke' : 'duelMiss';
   if (caughtUp(state)) return 'duelEven';
+  if (!wasLucky(log)) return 'duelHit';
   const temper = temperOf(log);
-  if (currentRun(log).hits < 2 || !temper) return 'duelHit';
-  return temper < 4 && log.at(-1).odds < BLIND && random() < 0.4 ? 'luck' : `rage${temper}`;
+  const blind = log.at(-1).odds < BLIND;
+  if (!temper) return blind ? 'luck' : 'duelHit';
+  return temper < 4 && blind && random() < 0.4 ? 'luck' : `rage${temper}`;
 }
 
 // Tensão de 0 a 4: guia a música e a presença dela.

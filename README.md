@@ -8,7 +8,7 @@ Campo minado em 3D com clima de anime de suspense, todo em preto, branco e verme
 
 | Duelo contra Átropos | Uma virada |
 | --- | --- |
-| ![Seis acertos seguidos, e Átropos perdendo a paciência](docs/duelo.png) | ![Resultado de um duelo virado de 2 a 9 para 10 a 9](docs/virada.png) |
+| ![Seis acertos seguidos no chute, e Átropos perdendo a paciência](docs/duelo.png) | ![Resultado de um duelo virado de 2 a 9 para 10 a 9](docs/virada.png) |
 | **Provar uma casa por lógica** | **Torre do relógio** |
 | ![Três números sustentando que uma casa é segura](docs/prova.png) | ![Um número da torre contando as casas em cruz](docs/torre.png) |
 
@@ -16,7 +16,7 @@ Campo minado em 3D com clima de anime de suspense, todo em preto, branco e verme
 
 - **20 fases em 5 lugares, cada um com a sua regra.** No Escritório vale o campo minado de sempre. No Telhado só dá para ler os números perto do cursor. No Trem noturno o tempo é contado. Na Biblioteca o corvo leva alguns números embora. Na Torre do relógio o número conta em cruz, duas casas para cada lado.
 - **Provar.** Escolha uma casa fechada, diga se ela é ameaça ou segura e aponte os números que sustentam isso. Se o raciocínio tem um furo, Átropos mostra qual é. Três provas viram um fio extra, que salva de um erro.
-- **Duelos.** A quarta fase de cada lugar é contra Átropos. Quem acha uma ameaça joga de novo, e vence quem pegar a maioria. Acertos seguidos formam uma sequência e tiram a paciência dela.
+- **Duelos.** A quarta fase de cada lugar é contra Átropos. Quem acha uma ameaça joga de novo, e vence quem pegar a maioria. Acertos seguidos formam uma sequência. O que dava para saber ela aceita; o que foi no chute tira a paciência dela.
 - **Sorteio conferido.** O jogo procura tabuleiros que dá para resolver inteiros por lógica, e as ameaças nunca mudam de lugar durante a partida.
 - **Jogo livre** em 9×9, 16×16 e 30×16, com recordes, e três aulas opcionais.
 - Funciona no computador e no celular, com mouse, toque ou só pelo teclado. Dá para desligar o som e reduzir o movimento.

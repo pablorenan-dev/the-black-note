@@ -11,7 +11,7 @@ import { isClue } from '../site/js/engine/game.js';
 import { findHint } from '../site/js/engine/hint.js';
 import { certainThreats, chooseStrike, duelView, findOpening, newDuel, oddsOf, strike } from '../site/js/engine/duel.js';
 import { currentRun, leapOf, longestRun, pathOf, worstOf } from '../site/js/engine/rally.js';
-import { caughtUp, grudgeOf, scoreWords, temperOf, turnedAround } from '../site/js/story/temper.js';
+import { caughtUp, grudgeOf, scoreWords, temperOf, tiesOf, turnedAround, wasLucky } from '../site/js/story/temper.js';
 import { createLinePicker, readDuel } from '../site/js/story/director.js';
 import { LINES } from '../site/js/story/lines.js';
 import { chanceOf } from '../site/js/ui/format.js';
@@ -592,8 +592,9 @@ test('duelo: acertar mantém a vez, errar passa, maioria encerra e ela só lê o
 });
 
 // ---- a sequência, a virada e a paciência dela ----
-// "v" você acertou, "V" acertou no chute (1 em 4), "x" você errou; "a" ela acertou, "o" ela errou
-const logOf = (text) => [...text].map((c) => ({ by: 'vVx'.includes(c) ? 'you' : 'her', hit: 'vVa'.includes(c), odds: { v: 1, V: 0.25, x: 0.4 }[c] ?? null }));
+// "v" você acertou o que dava para saber; "h" e "V", no chute (1 em 2 e 1 em 4); "x" você errou
+// "a" ela acertou; "o" ela errou
+const logOf = (text) => [...text].map((c) => ({ by: 'vhVx'.includes(c) ? 'you' : 'her', hit: 'vhVa'.includes(c), odds: { v: 1, h: 0.5, V: 0.25, x: 0.4 }[c] ?? null }));
 const COMEBACK = 'vxaaoxaavxaaaoxaao' + 'VVvVVvVV'; // de 2 a 9 para 10 a 9
 
 test('duelo: o registro conta a mesma história que o placar', () => {
@@ -646,23 +647,53 @@ test('virada: de 2 a 9 para 10 a 9 vale tanto quanto ganhar de longe', () => {
   assert.deepEqual(scoreWords({ you: 2, her: 9 }), { you: 'dois', her: 'nove' });
 });
 
-test('paciência dela: sobe a cada acerto seguido, mais rápido no chute, e deixa mágoa', () => {
-  const climb = (text) => [...text].map((_, k) => temperOf(logOf(text.slice(0, k + 1))));
-  assert.deepEqual(climb('vvvvvvvv'), [0, 1, 1, 2, 2, 3, 3, 4]);
-  assert.deepEqual(climb('VVVVVV'), [0, 1, 2, 3, 3, 4]);
-  assert.deepEqual(climb('vvvvx'), [0, 1, 1, 2, 1], 'no erro ela respira, mas não esquece');
-  assert.equal(grudgeOf(logOf('vvvvvvvvxaao')), 2);
+test('paciência dela: só a sorte a tira do sério, e quanto mais improvável, pior', () => {
+  const along = (text, read) => [...text].map((_, k) => read(logOf(text.slice(0, k + 1))));
+  assert.deepEqual(along('vvvvvvvvvv', temperOf), Array(10).fill(0), 'dez acertos que dava para saber: nada');
+  assert.deepEqual(along('hhhhhhhh', temperOf), [0, 1, 1, 2, 3, 3, 4, 4]);
+  assert.deepEqual(along('VVVVV', temperOf), [0, 1, 2, 3, 4], 'no escuro, um degrau por acerto');
+  assert.deepEqual(along('hvhvvhvvvh', temperOf), [0, 0, 1, 1, 1, 1, 1, 1, 1, 2], 'o que dava para saber não soma nem zera');
+  assert.equal(temperOf([{ by: 'you', hit: true, odds: 0.02 }]), 0, 'um chute só acontece com qualquer um');
+  assert.equal(temperOf(Array.from({ length: 3 }, () => ({ by: 'you', hit: true, odds: 0.75 }))), 0, 'quase certo não é sorte');
+  assert.deepEqual([temperOf(logOf('hhhhx')), temperOf(logOf('VVVVVx')), temperOf(logOf('vvvvvvvvx'))], [1, 2, 0], 'no erro ela respira, mas não esquece a sorte');
+  assert.equal(grudgeOf(logOf('VVVVVxaaovvx')), 2);
   assert.equal(temperOf(logOf('aaaaox')), 0, 'ganhando, ela não se irrita');
-  const stage = stageById('5-4');
-  assert.equal(stage.duel.attention, 0.95, 'a raiva é só aparência: ela joga igual');
+});
+
+test('fios que a prendem: um a cada vez que a sorte dobra, nenhum por mérito', () => {
+  const ties = (text) => tiesOf(logOf(text));
+  assert.deepEqual(['v', 'vvvvvv', 'h', 'hh', 'hhh', 'hvvhvh', 'VV', 'VVVV'].map(ties), [0, 0, 0, 2, 3, 3, 4, 8]);
+  assert.deepEqual(['VVVVx', 'VVVVxv', 'VVVVxaao'].map(ties), [0, 0, 0], 'no erro ela corta todos');
+  assert.deepEqual(['v', 'h', 'x', 'a', 'hv'].map((text) => wasLucky(logOf(text))), [false, true, false, false, false]);
+});
+
+test('ela sabe separar chute de dedução: o que a mesa entrega nunca conta como sorte', () => {
+  const rng = createRng(31);
+  let sure = 0;
+  let blind = 0;
+  for (const stage of STAGES.filter((s) => s.duel)) for (let k = 0; k < 6; k++) {
+    const board = getBoard(stage.id);
+    const first = board.cells[Math.floor(rng() * board.cells.length)];
+    let d = newDuel(stage.id, placeMines(board, board.threats, first, rng), first);
+    while (d.status === 'playing') {
+      // o raciocínio mais simples que existe já basta para não ser chute
+      for (const i of certainThreats(duelView(d), 1)) { assert.equal(oddsOf(d, i), 1); sure++; }
+      const closed = board.cells.filter((i) => d.cells[i] === CLOSED);
+      const far = closed.find((i) => board.neighbors[i].every((n) => d.cells[n] !== OPEN));
+      if (far !== undefined && certainThreats(duelView(d), 3).length < board.threats - d.score.you - d.score.her) { if (oddsOf(d, far) < 1) blind++; }
+      d = strike(d, chooseStrike(duelView(d), stage.duel, rng, d.chain).index);
+    }
+  }
+  assert.ok(sure > 200 && blind > 200, `${sure} certas, ${blind} no escuro`);
 });
 
 test('falas do duelo: toda cena tem fala, e nenhuma fica com lacuna', () => {
   const pick = createLinePicker(LINES);
   const seen = new Set();
   const read = (text, extra) => { const log = logOf(text); const { by, hit } = log.at(-1); const scene = readDuel({ log, score: pathOf(log).at(-1), last: { by, hit }, ...extra }, () => 0.9); seen.add(scene); return scene; };
-  assert.deepEqual([read('v'), read('vv'), read('vvvv'), read('vvvvvv'), read('vvvvvvvv')], ['duelHit', 'rage1', 'rage2', 'rage3', 'rage4']);
-  assert.deepEqual([read('x'), read('vvx'), read('vvvx'), read('a'), read('o')], ['duelMiss', 'duelMiss', 'duelBroke', 'duelHers', 'duelSlip']);
+  assert.deepEqual([read('v'), read('vvvvvvvv'), read('hhhv')], ['duelHit', 'duelHit', 'duelHit'], 'o que dava para saber ela comenta calma');
+  assert.deepEqual([read('V'), read('hhh'), read('hhhh'), read('VVVV'), read('VVVVV')], ['luck', 'rage1', 'rage2', 'rage3', 'rage4']);
+  assert.deepEqual([read('x'), read('vvvvx'), read('hhhx'), read('a'), read('o')], ['duelMiss', 'duelMiss', 'duelBroke', 'duelHers', 'duelSlip']);
   assert.equal(read('aaavvv'), 'duelEven');
   assert.equal(readDuel({ log: logOf('VVV'), score: { you: 3, her: 0 }, last: { by: 'you', hit: true } }, () => 0), 'luck');
   for (const scene of [...seen, 'luck', 'duelLost', 'duelTurned']) for (let k = 0; k < 12; k++) {

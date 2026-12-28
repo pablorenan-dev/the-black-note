@@ -21,7 +21,7 @@ import { createStopwatch } from './store/stopwatch.js';
 import { createStore } from './store/store.js';
 import { LINES, NOTES } from './story/lines.js';
 import { createLinePicker, readDuel, readScene, tensionOf, urgencyOf } from './story/director.js';
-import { caughtUp, scoreWords, temperOf, turnedAround } from './story/temper.js';
+import { caughtUp, scoreWords, temperOf, tiesOf, turnedAround, wasLucky } from './story/temper.js';
 import { audio } from './audio/audio.js';
 import { FLIGHT } from './ui/frame.js';
 
@@ -457,7 +457,7 @@ export function createApp(world) {
     const begin = () => {
       if (begun) return;
       begun = true;
-      if (result.won) world.finishWon({ bound: result.bound });
+      if (result.won) world.finishWon({ bound: result.bound, temper: result.temper });
       else world.finishLost({ onSnip: () => audio.play('snip') });
       if (result.won) audio.play('won');
       audio.scene(result.won && !result.duel ? run().stage.scene : 'void', 0);
@@ -523,9 +523,9 @@ export function createApp(world) {
     });
   }
 
-  // A sequência de quem joga: do segundo acerto em diante ela aparece contada, cada
-  // um prende um fio na Átropos, e ela vai perdendo a paciência. No erro, a tesoura
-  // corta tudo de uma vez.
+  // A sequência de quem joga: do segundo acerto em diante ela aparece contada. O que
+  // dava para saber para por aí. O que foi sorte prende fios na Átropos, e ela vai
+  // perdendo a paciência. No erro, a tesoura corta tudo de uma vez.
   function rally(before, after) {
     const temper = temperOf(after.log);
     if (!after.last.hit) {
@@ -542,14 +542,18 @@ export function createApp(world) {
       });
       return;
     }
+    const lucky = wasLucky(after.log);
+    if (lucky && !temper) world.suspect(after.last.origin);
     const { hits, odds } = currentRun(after.log);
     // quem joga rápido pode já ter errado: a sequência que ia crescer acabou
     if (hits < 2 || currentRun(run().state.log).hits < hits) return;
     const old = temperOf(before.log);
+    const turned = turnedAround(after);
     setRun({ streak: { hits, odds, cut: false } });
     audio.play('pluck', hits);
-    world.rally({ hits, temper, onSlam: () => audio.play('slam', temper) });
+    world.rally({ hits, ties: tiesOf(after.log), temper, lucky, turned, onSlam: () => audio.play('slam', temper) });
     if (temper > old && temper >= 3) later(180, () => audio.play(temper === 4 ? 'shriek' : 'crack'));
+    else if (turned) later(180, () => audio.play('crack'));
     // o rosto dela em faixa, uma vez por duelo: no limite da paciência ou no empate.
     // Onde ela não cabe no quadro, a cada degrau
     const limit = !run().stared && (temper === 4 || caughtUp(after));
@@ -557,7 +561,7 @@ export function createApp(world) {
       if (limit) setRun({ stared: true });
       later(420, () => world.cutIn('her'));
     }
-    if (turnedAround(after)) later(300, () => speak(pickLine('duelLost', scoreWords(worstOf(after.log)))));
+    if (turned) later(300, () => speak(pickLine('duelLost', scoreWords(worstOf(after.log)))));
   }
 
   // O xis sai da casa e pousa no placar de quem acertou. Só aí o ponto aparece.
@@ -621,8 +625,8 @@ export function createApp(world) {
     if (stage.practice) prefs.set((p) => ({ ...p, seen: { ...p.seen, duel: true } }));
     else if (won) progress.set((p) => record(p, stage.id, { apples, seconds, hits, turn: turned ? { you: worst.you, her: worst.her } : null }));
     const line = turned && again ? pickLine('duelTurned', scoreWords(worst)) : stage.talk?.[won ? 1 : 2];
-    const open = currentRun(state.log).hits - 1; // fios que ainda a prendem
-    endWith({ won, seconds, apples, duel: true, turned, line, bound: won ? Math.max(open >= 4 ? open : 0, turned ? 5 : 0) : 0 }, 900);
+    const ties = tiesOf(state.log);
+    endWith({ won, seconds, apples, duel: true, turned, line, bound: won ? Math.max(ties >= 4 ? ties : 0, turned ? 5 : 0) : 0, temper: temperOf(state.log) }, 900);
   }
 
   // ---- aulas ----

@@ -437,16 +437,24 @@ export async function createWorld(canvas, { onReady } = {}) {
     lightDuel(mine ? 'you' : 'her');
   }
 
-  // Mais um acerto seguido: um fio novo prende o corpo dela, que leva o golpe. Do
-  // terceiro degrau em diante ela responde com um soco na mesa.
-  function rally({ hits, temper: to, onSlam }) {
-    web.hold(hits - 1);
-    temper(to);
-    scars = Math.max(scars, to - 2);
-    her.crack(scars);
-    her.smile(-0.02 - to * 0.014);
+  // Um acerto que não dava para saber: ela larga o que fazia e olha a peça.
+  function suspect(i) {
+    her.watch(board.pointOn(i));
+    her.suspect();
+  }
+
+  // Mais um acerto seguido. O que dava para saber ela aceita. Na sorte, os fios de quem
+  // joga prendem o corpo dela, que leva o golpe; do terceiro degrau em diante ela
+  // responde com um soco na mesa.
+  function rally({ hits, ties, temper: to, lucky, turned, onSlam }) {
     lens.kick(0.05 + Math.min(8, hits) * 0.022);
-    if (to > 0) her.provoke(to);
+    web.hold(ties);
+    temper(to);
+    scars = Math.max(scars, to - 2, turned ? 1 : 0);
+    her.crack(scars);
+    if (!lucky || !to) return;
+    her.smile(-0.02 - to * 0.014);
+    her.provoke(to);
     if (to < 3) return;
     const here = sameScene();
     her.slam(() => {
@@ -479,9 +487,9 @@ export async function createWorld(canvas, { onReady } = {}) {
   }
 
   // ---- finais ----
-  function finishWon({ bound } = {}) {
+  function finishWon({ bound, temper: to } = {}) {
     const { seat } = mode.plan;
-    if (!seat) return finishWithHer({ won: true, bound });
+    if (!seat) return finishWithHer({ won: true, bound, to });
     her.show(0);
     teo.faceCamera();
     teo.face.express('smile', 1, 0.8);
@@ -498,17 +506,17 @@ export async function createWorld(canvas, { onReady } = {}) {
 
   // Quem virou o duelo, ou ganhou numa sequência longa: a teia não solta mais. Ela
   // puxa, a tesoura não fecha, e os fios seguram.
-  function finishBound(count) {
+  function finishBound(count, to) {
     toDark({ smile: -0.05, shears: 0 });
-    her.temper('bound');
-    heatTo = 0.4;
+    her.bind(to);
+    heatTo = to * 0.1;
     her.update(0, time);
     lens.update(0, time);
     web.hold(count, { instant: true, close: true });
     const here = sameScene();
     const pull = () => {
       if (!here()) return;
-      her.provoke(3);
+      her.provoke(Math.min(3, to));
       web.strain(0.24);
       lens.kick(0.1);
       tweens.run({ time: 2.1, step() {}, done: pull });
@@ -581,8 +589,8 @@ export async function createWorld(canvas, { onReady } = {}) {
     });
   }
 
-  function finishWithHer({ won, onSnip, bound = 0 }) {
-    if (bound) return finishBound(bound);
+  function finishWithHer({ won, onSnip, bound = 0, to = 0 }) {
+    if (bound) return finishBound(bound, to);
     toDark(won ? { smile: -0.07, shears: 0.02 } : { smile: 0.05, shears: 0.4 });
     const whole = stretch();
     if (!won) snip(whole, { onSnip, after: () => her.smile(0.11) });
@@ -917,7 +925,7 @@ export async function createWorld(canvas, { onReady } = {}) {
   }
 
   const api = {
-    title, begin, change, strike, turn, rally, release, hint, finishWon, finishLost, cutSpare, backToTable, cutIn, focus, flashReach, sweepReach, regret,
+    title, begin, change, strike, turn, suspect, rally, release, hint, finishWon, finishLost, cutSpare, backToTable, cutIn, focus, flashReach, sweepReach, regret,
     pick, point, setHover, project, resize, step: board.step, frameOn: (i) => board.frameOn('cursor', i),
     nudge: board.nudge, write: teo.write, mood: teo.face.express,
     tension(level) { presence = LEVEL[level]; if (mode?.name === 'play') her.show(presence); },

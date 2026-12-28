@@ -13,6 +13,7 @@ for (let seed = 1; seed <= seeds; seed++) {
   await page.evaluate(() => jogo.world.stop());
   const seen = {};
   let best = 0;
+  let worst = 0;
   for (let k = 0; k < steps; k++) {
     const done = await page.evaluate(async ([n, duels]) => {
       const { app, world } = jogo;
@@ -129,14 +130,14 @@ for (let seed = 1; seed <= seeds; seed++) {
     if (state.kind === 'duel') {
       const duel = await page.evaluate(async (rest) => {
         const { currentRun, pathOf } = await import('/site/js/engine/rally.js');
-        const { temperOf } = await import('/site/js/story/temper.js');
+        const { temperOf, tiesOf } = await import('/site/js/story/temper.js');
         const { app, world } = jogo;
         if (rest) for (let t = 0; t < 40; t++) world.advance(1 / 20);
         const { run } = app.ui.get();
         if (run?.kind !== 'duel') return null;
         const { log, score, cells, owner, goal, status } = run.state;
         const path = pathOf(log).at(-1);
-        return { path, score, owned: { you: owner.filter((o) => o === 1).length, her: owner.filter((o) => o === 2).length }, caught: cells.filter((c) => c === 4).length, hits: currentRun(log).hits, streak: run.streak ?? null, web: world.web.size(), temper: temperOf(log), goal, status, moves: log.length, ended: Boolean(run.ended), dom: document.querySelectorAll('.streak').length };
+        return { path, score, owned: { you: owner.filter((o) => o === 1).length, her: owner.filter((o) => o === 2).length }, caught: cells.filter((c) => c === 4).length, hits: currentRun(log).hits, streak: run.streak ?? null, web: world.web.size(), ties: tiesOf(log), temper: temperOf(log), goal, status, moves: log.length, ended: Boolean(run.ended), dom: document.querySelectorAll('.streak').length };
       }, k % 6 === 0);
       if (duel) {
         assert.deepEqual(duel.path, duel.score);
@@ -146,8 +147,9 @@ for (let seed = 1; seed <= seeds; seed++) {
         assert.ok(duel.web <= 12);
         if (duel.streak && !duel.streak.cut) assert.ok(duel.streak.hits >= 2 && duel.streak.hits <= Math.max(duel.hits, duel.streak.hits));
         if (duel.status === 'playing' && duel.hits >= 2 && duel.streak && !duel.streak.cut) assert.ok(duel.streak.hits <= duel.hits, 'a tela não conta a mais');
-        if (duel.status === 'playing' && duel.web > 0 && duel.hits >= 2) assert.ok(duel.web <= duel.hits - 1, 'um fio por acerto depois do primeiro');
+        if (duel.status === 'playing' && duel.hits >= 2 && !duel.streak?.cut) assert.ok(duel.web <= Math.max(duel.ties, 0), 'só a sorte prende fio');
         best = Math.max(best, duel.hits);
+        worst = Math.max(worst, duel.temper);
       }
     }
     assert.deepEqual(g.problems, []);
@@ -156,7 +158,7 @@ for (let seed = 1; seed <= seeds; seed++) {
   await page.evaluate(() => { jogo.app.closePanel(); jogo.app.goTitle(); jogo.app.learn('duel'); });
   await page.clock.runFor(3000);
   assert.deepEqual(await page.evaluate(() => [jogo.world.web.size(), jogo.app.ui.get().run.streak ?? null]), [0, null]);
-  console.log('semente', seed, JSON.stringify(SCREENS[seed % SCREENS.length]), 'maior sequência', best, JSON.stringify(seen));
+  console.log('semente', seed, JSON.stringify(SCREENS[seed % SCREENS.length]), 'maior sequência', best, 'raiva', worst, JSON.stringify(seen));
   await g.close();
 }
 console.log('coerente até o fim');
