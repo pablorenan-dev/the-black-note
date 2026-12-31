@@ -278,16 +278,12 @@ export async function createAtropos({ tweens }) {
   }
   poses.aponta.visible = false;
 
-  // Até onde cada mão em repouso desce e avança a partir do pulso. A direção dela não
-  // muda, então basta medir a malha uma vez.
-  const REST = {
-    left: { mesh: poses.repousa, aim: V(-0.6, 0.3, 0.8), up: V(0, 1, 0.2) },
-    right: { mesh: poses.segura, aim: V(0.92, -0.1, 0.3), up: V(-0.3, 0.12, 0.92) },
-  };
-  for (const rest of Object.values(REST)) {
-    const box = new THREE.Box3().setFromBufferAttribute(rest.mesh.geometry.getAttribute('position').clone().applyMatrix4(new THREE.Matrix4().makeScale(1.12, 1.12, 1.12).premultiply(facing(rest.aim, rest.up))));
-    Object.assign(rest, { low: box.min.y, front: box.max.z });
-  }
+  // A mão esquerda em repouso, deitada na mesa: até onde ela desce e avança a partir
+  // do pulso. A direção dela não muda, então basta medir a malha uma vez. A direita,
+  // que segura a tesoura, fica como sempre foi.
+  const REST = { mesh: poses.repousa, aim: V(-0.25, 0.3, 1), up: V(0, 1, 0.2) };
+  const restBox = new THREE.Box3().setFromBufferAttribute(REST.mesh.geometry.getAttribute('position').clone().applyMatrix4(new THREE.Matrix4().makeScale(1.12, 1.12, 1.12).premultiply(facing(REST.aim, REST.up))));
+  Object.assign(REST, { low: restBox.min.y, front: restBox.max.z });
   const shears = createShears();
   // o cabo atravessa o punho fechado: lâminas para cima, face para a frente
   shears.group.position.set(1.25, -0.4, 0.78);
@@ -362,12 +358,12 @@ export async function createAtropos({ tweens }) {
     if (!busy) {
       goal.copy(resting('left', V(Math.sin(time * 0.6) * 0.05, 0, state.lean * 0.9)));
       arms.left.hand.lerp(goal, 1 - Math.exp(-4 * dt));
-      arms.left.aim.lerp(REST.left.aim, 1 - Math.exp(-6 * dt));
-      arms.left.up.copy(REST.left.up);
+      arms.left.aim.lerp(REST.aim, 1 - Math.exp(-6 * dt));
+      arms.left.up.copy(REST.up);
     }
     arms.right.hand.copy(resting('right', V(Math.sin(time * 0.5) * 0.05 + shiver * 0.8, Math.sin(time * 0.8) * 0.06 + state.jolt * 0.5, state.lean * 1.1)));
-    arms.right.aim.copy(REST.right.aim);
-    arms.right.up.copy(REST.right.up);
+    arms.right.aim.set(0.92, -0.1, 0.3);
+    arms.right.up.set(-0.3, 0.12, 0.92);
     limb(arms.left);
     limb(arms.right);
     shears.set(state.open + Math.sin(time * 1.3) * 0.012);
@@ -375,14 +371,15 @@ export async function createAtropos({ tweens }) {
 
   // O corpo cresce em torno da cabeça; a mão em repouso continua no mesmo ponto da
   // mesa, então é ela que se desloca em relação ao corpo. Por mais que ela se incline
-  // ou cresça, a mão pousa em cima do tampo (y = 0) e para antes do tabuleiro.
+  // ou cresça, a mão esquerda pousa em cima do tampo (y = 0) e para antes do tabuleiro.
   const GAP = 0.14;
+  const CUFF = 0.46; // o punho de lâminas tem esse raio: o pulso não desce abaixo disso
   let border = null; // z da borda do tabuleiro do lado dela; null: não há mesa
   function resting(name, drift) {
     const at = root.localToWorld(home[name].clone().add(drift));
-    if (border !== null) {
-      const { low, front } = REST[name];
-      at.y = Math.max(at.y, 0.02 - low * body.scale.y);
+    if (name === 'left' && border !== null) {
+      const { low, front } = REST;
+      at.y = Math.max(at.y, 0.02 - low * body.scale.y, CUFF * body.scale.y);
       at.z = Math.min(at.z, border - GAP - front * body.scale.z);
     }
     return body.worldToLocal(at);
@@ -484,11 +481,13 @@ export async function createAtropos({ tweens }) {
   function stance(name, { edge = 1.3, lift = 0, board = null } = {}) {
     border = board;
     if (name === 'peek') {
-      // os pulsos ficam atrás da borda do tampo: a mão cai por cima dela e o
-      // antebraço vem de trás e de baixo, sem atravessar a mesa
-      home.left.set(1.75, 0.34 - lift, edge - 0.75);
-      home.right.set(-2.5, 0.95 - lift, edge - 0.8);
-      for (const arm of Object.values(arms)) arm.pole.set(arm.side * 0.8, -1, -0.8);
+      // a mão esquerda deita na beira do tampo, longe da gola; o antebraço volta por
+      // cima da borda, com o cotovelo atrás e no alto, sem atravessar a mesa. A
+      // direita, com a tesoura, fica como sempre foi.
+      home.left.set(2.6, 0.34 - lift, edge + 0.4);
+      home.right.set(-2.5, 0.95 - lift, edge);
+      arms.left.pole.set(0.3, 1.2, -1);
+      arms.right.pole.set(-0.35, -1, -0.25);
     } else if (name === 'cut') {
       home.left.set(2.5, 3.3, 2.9);
       home.right.set(-3.7, 4.3, 3.0);
