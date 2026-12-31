@@ -286,13 +286,6 @@ export async function createAtropos({ tweens }) {
     const box = new THREE.Box3().setFromBufferAttribute(shape.applyMatrix4(new THREE.Matrix4().makeScale(1.12, 1.12, 1.12).premultiply(facing(REST.aim, REST.up))));
     Object.assign(REST, { low: box.min.y, front: box.max.z });
   }
-  // Uma amostra dos vértices de cada mão, já na escala, para saber até onde ela desce.
-  const SAMPLES = new Map(Object.values(poses).map((mesh) => {
-    const at = mesh.geometry.getAttribute('position');
-    const list = [];
-    for (let i = 0; i < at.count; i += 5) list.push(V().fromBufferAttribute(at, i).multiplyScalar(1.12));
-    return [mesh, list];
-  }));
   const shears = createShears();
   // o cabo atravessa o punho fechado: lâminas para cima, face para a frente
   shears.group.position.set(1.25, -0.4, 0.78);
@@ -329,20 +322,46 @@ export async function createAtropos({ tweens }) {
     return new THREE.Matrix4().makeBasis(x, V().crossVectors(z, x), z);
   }
 
-  // Com mesa, a mão esquerda nunca desce abaixo do tampo: se algum ponto dela
-  // passaria, o pulso sobe o que falta e o braço se resolve de novo.
+  // Com mesa, nenhuma das mãos (nem a tesoura) desce abaixo do tampo: se algum
+  // ponto dela passaria, o pulso sobe o que falta e o braço se resolve de novo.
   function limb(arm) {
     solve(arm);
-    if (arm !== arms.left || border === null) return;
-    const mesh = arm.palm.children.find((child) => child.visible && SAMPLES.has(child));
-    if (!mesh) return;
-    body.updateWorldMatrix(true, false);
-    let low = Infinity;
-    for (const p of SAMPLES.get(mesh)) low = Math.min(low, body.localToWorld(p.clone().applyQuaternion(arm.palm.quaternion).add(arm.palm.position)).y);
-    const short = TOP + CLEAR - low;
+    if (border === null || !outline) return;
+    const short = TOP + CLEAR - lowest(arm.palm);
     if (short <= 0) return;
     arm.hand.y += short / body.scale.y;
     solve(arm);
+  }
+  // Se um ponto do mundo está em cima da mesa, dentro do contorno do tampo.
+  function over({ x, z }) {
+    let inside = false;
+    for (let i = 0, j = outline.length - 1; i < outline.length; j = i++) {
+      const [xi, zi] = outline[i];
+      const [xj, zj] = outline[j];
+      if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+    }
+    return inside;
+  }
+  // O ponto mais baixo, no mundo, do que está visível e em cima da mesa (amostra).
+  // Infinity se nada dele está em cima da mesa.
+  const samples = new Map();
+  function lowest(object) {
+    object.updateWorldMatrix(true, true);
+    let low = Infinity;
+    object.traverseVisible((mesh) => {
+      if (!mesh.isMesh || mesh.material.side === THREE.BackSide) return;
+      if (!samples.has(mesh.geometry)) {
+        const at = mesh.geometry.getAttribute('position');
+        const list = [];
+        for (let i = 0; i < at.count; i += 5) list.push(V().fromBufferAttribute(at, i));
+        samples.set(mesh.geometry, list);
+      }
+      for (const p of samples.get(mesh.geometry)) {
+        const at = p.clone().applyMatrix4(mesh.matrixWorld);
+        if (over(at)) low = Math.min(low, at.y);
+      }
+    });
+    return low;
   }
   function solve(arm) {
     const line = arm.hand.clone().sub(arm.shoulder);
@@ -392,7 +411,7 @@ export async function createAtropos({ tweens }) {
     face.uBlink.value = state.blink < 0.16 ? Math.sin((Math.max(0, state.blink) / 0.16) * Math.PI) : 0;
     if (state.blink < 0) state.blink = (4 + Math.random() * 6) * (1 + state.anger * 3); // com raiva ela mal pisca
     for (const arm of [arms.left, arms.right]) arm.shoulder.set(arm.side * 1.7, 5.05 - state.lean * 0.5, 0.35 + state.lean * 1.15);
-    arms.left.shoulder.z -= tuck;
+    for (const arm of [arms.left, arms.right]) arm.shoulder.z -= tuck;
     if (!busy) {
       goal.copy(resting('left', V(Math.sin(time * 0.6) * 0.05, 0, state.lean * 0.9)));
       arms.left.hand.lerp(goal, 1 - Math.exp(-4 * dt));
@@ -416,7 +435,8 @@ export async function createAtropos({ tweens }) {
   const CUFF = 0.46; // raio do punho de lâminas, em volta do pulso
   const GAP = 0.14; // folga entre os dedos e o tabuleiro
   let border = null; // z da borda do tabuleiro do lado dela; null: não há mesa
-  let tuck = 0; // quanto o ombro esquerdo recua, dentro do manto, para não encostar na borda
+  let outline = null; // contorno do tampo, pontos [x, z] no mundo
+  let tuck = 0; // quanto os ombros recuam, dentro do manto, para não encostar na borda
   function resting(name, drift) {
     const at = root.localToWorld(home[name].clone().add(drift));
     if (name === 'left' && border !== null) {
@@ -462,8 +482,11 @@ export async function createAtropos({ tweens }) {
   function reachTo(point3, { touch, done, time = 0.75 } = {}) {
     const from = arms.left.hand.clone();
     const target = body.worldToLocal(point3.clone());
-    const flat = target.clone().sub(arms.left.shoulder).setY(0).normalize();
-    const over = target.clone().addScaledVector(flat, -2.2).add(V(0, 1.35, 0));
+    const flat = target.clone().sub(arms.left.shoulder).setY(0);
+    // a mão para um pouco antes da casa, mas nunca colada no ombro, onde está a gola
+    const back = THREE.MathUtils.clamp(flat.length() - 2.8, 0.6, 2.2);
+    flat.normalize();
+    const over = target.clone().addScaledVector(flat, -back).add(V(0, 1.35, 0));
     pose('aponta');
     const aimFrom = arms.left.aim.clone();
     const aimTo = target.clone().sub(over).normalize();
@@ -519,9 +542,10 @@ export async function createAtropos({ tweens }) {
 
   // Postura: "peek" espia por cima da borda da mesa; "stand" ocupa o outro lado.
   // edge: distância dela até a borda do tampo; lift: quanto o corpo desce; board: onde
-  // começa o tabuleiro, no mundo.
-  function stance(name, { edge = 1.3, lift = 0, board = null } = {}) {
+  // começa o tabuleiro, no mundo; table: o contorno do tampo, no mundo.
+  function stance(name, { edge = 1.3, lift = 0, board = null, table = null } = {}) {
     border = name === 'cut' ? null : board;
+    outline = name === 'cut' ? null : table;
     tuck = name === 'peek' ? 0.55 : 0;
     if (name === 'peek') {
       // a mão esquerda se apoia na borda, como quem espia por cima dela: a palma
@@ -529,7 +553,7 @@ export async function createAtropos({ tweens }) {
       // antebraço descem por trás da borda, dentro do manto. O ombro recua um pouco
       // para a junta não encostar na borda. Nada do braço passa pela mesa.
       home.left.set(3.15, 0.34 - lift, edge - 0.9);
-      home.right.set(-2.5, 0.95 - lift, edge);
+      home.right.set(-3.4, 0.95 - lift, edge - 0.9);
       arms.left.pole.set(0.35, -1, -0.25);
       arms.right.pole.set(-0.35, -1, -0.25);
     } else if (name === 'cut') {
@@ -538,11 +562,15 @@ export async function createAtropos({ tweens }) {
       for (const arm of Object.values(arms)) arm.pole.set(arm.side, -0.5, -0.5);
     } else {
       home.left.set(3.3, 0.42 - lift, 1.6);
-      home.right.set(-3.5, 2.5 - lift * 0.5, 2.5);
+      home.right.set(-4.9, 2.5 - lift * 0.5, 2.5);
       for (const arm of Object.values(arms)) arm.pole.set(arm.side, 0.15, -0.6);
     }
     body.updateWorldMatrix(true, false);
     arms.left.hand.copy(resting('left', V()));
+    arms.right.hand.copy(resting('right', V()));
+    // o braço já sai certo no primeiro quadro, sem esperar o próximo update
+    limb(arms.left);
+    limb(arms.right);
   }
 
   return {
@@ -571,7 +599,7 @@ export async function createAtropos({ tweens }) {
     headPoint: () => head.getWorldPosition(V()),
     // para os testes: os vértices do braço esquerdo (braço, antebraço com o punho e
     // mão) e os do corpo e da gola, no mundo
-    armPoints: () => ({ upper: pointsOf(arms.left.upper), fore: pointsOf(arms.left.fore), hand: pointsOf(arms.left.palm) }),
+    armPoints: (name = 'left') => ({ upper: pointsOf(arms[name].upper), fore: pointsOf(arms[name].fore), hand: pointsOf(arms[name].palm) }),
     bodyPoints: () => pointsOf(torso),
     // esconde os braços e a tesoura, para o rosto ocupar o quadro sozinho
     headOnly(on) { for (const arm of Object.values(arms)) arm.upper.visible = arm.fore.visible = arm.palm.visible = !on; },

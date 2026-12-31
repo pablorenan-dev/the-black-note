@@ -1040,14 +1040,13 @@ test('abertura: placa de vídeo lenta não faz a cabeça dele girar', { real: tr
   assert.ok(turn < 160, `girou ${Math.round(turn)}°`);
 });
 
-// O braço esquerdo dela (braço, antebraço com o punho de lâminas e mão), vértice por
-// vértice: quantos ficam dentro da mesa (abaixo do tampo e dentro do contorno) e quão
-// perto o antebraço e a mão chegam do corpo e da gola.
-const LEFT_ARM = () => {
+// Os dois braços dela (braço, antebraço com o punho de lâminas, mão e, na direita, a
+// tesoura), vértice por vértice: quantos ficam dentro da mesa (abaixo do tampo e dentro
+// do contorno) e quão perto o antebraço e a mão chegam do corpo e da gola.
+const ARMS = () => {
   const { world } = jogo;
   const outline = world.tableOutline();
-  const arm = world.herArm();
-  if (!outline || !arm.hand.length) return null;
+  if (!outline) return null;
   const inside = ([x, y, z]) => {
     if (y > -0.005 || y < -7.36) return false;
     let c = false;
@@ -1058,26 +1057,34 @@ const LEFT_ARM = () => {
     }
     return c;
   };
-  const body = world.herBody().filter((p, k) => k % 3 === 0);
+  // no duelo a barra do manto encosta no tampo, e a mão pousa ao lado dela: a
+  // distância conta só o corpo acima da mesa
+  const body = world.herBody().filter((p, k) => k % 3 === 0 && p[1] > 0.3);
   const near = (pts) => {
     let best = Infinity;
     for (let i = 0; i < pts.length; i += 3) for (const q of body) best = Math.min(best, (pts[i][0] - q[0]) ** 2 + (pts[i][1] - q[1]) ** 2 + (pts[i][2] - q[2]) ** 2);
     return Math.sqrt(best);
   };
-  return {
-    sunk: { upper: arm.upper.filter(inside).length, fore: arm.fore.filter(inside).length, hand: arm.hand.filter(inside).length },
-    body: { fore: near(arm.fore), hand: near(arm.hand) },
-  };
+  const out = {};
+  for (const side of ['left', 'right']) {
+    const arm = world.herArm(side);
+    if (!arm.hand.length) return null;
+    out[side] = {
+      sunk: { upper: arm.upper.filter(inside).length, fore: arm.fore.filter(inside).length, hand: arm.hand.filter(inside).length },
+      body: { fore: near(arm.fore), hand: near(arm.hand) },
+    };
+  }
+  return out;
 };
 
-test('Átropos: o braço esquerdo nunca entra na mesa nem no corpo, em nenhuma fase', { storage: ALL }, async (g) => {
+test('Átropos: nenhum dos braços entra na mesa nem no corpo, em nenhuma fase', { storage: ALL }, async (g) => {
   const { page } = g;
   const seen = [];
   const look = async (phase) => {
-    const arm = await page.evaluate(LEFT_ARM);
-    if (arm) seen.push({ phase, ...arm });
+    const arms = await page.evaluate(ARMS);
+    if (arms) for (const side of ['left', 'right']) seen.push({ phase: `${phase}, ${side === 'left' ? 'esquerda' : 'tesoura'}`, ...arms[side] });
   };
-  // espiando: chegando, parada, mostrando a cara e com a tensão no máximo
+  // espiando: chegando, mostrando a cara e com a tensão no máximo
   for (const stage of ['1-1', '3-3', '5-1']) {
     await g.app('play', stage);
     for (let t = 0; t < 6; t += 0.5) { await g.tick(0.5); await look(`${stage} chegando`); }
@@ -1096,7 +1103,7 @@ test('Átropos: o braço esquerdo nunca entra na mesa nem no corpo, em nenhuma f
       await g.clickCell(threatOf(state, k % 3 !== 0));
     }
   }
-  assert.ok(seen.length > 100, `poucas medidas: ${seen.length}`);
+  assert.ok(seen.length > 200, `poucas medidas: ${seen.length}`);
   // o pior de cada fase, para a mensagem dizer onde e quanto
   const worst = {};
   for (const m of seen) {
@@ -1106,10 +1113,10 @@ test('Átropos: o braço esquerdo nunca entra na mesa nem no corpo, em nenhuma f
     w.handBody = Math.min(w.handBody, +m.body.hand.toFixed(2));
   }
   const sunk = Object.entries(worst).filter(([, w]) => w.upper + w.fore + w.hand > 0);
-  assert.deepEqual(sunk, [], 'nenhum vértice do braço esquerdo dentro da mesa');
+  assert.deepEqual(sunk, [], 'nenhum vértice dos braços dentro da mesa');
   // a junta do cotovelo sai do manto, então o antebraço pode encostar de leve nele
   const close = Object.entries(worst).filter(([, w]) => w.foreBody < 0.02 || w.handBody < 0.03);
-  assert.deepEqual(close, [], 'antebraço e mão longe do corpo e da gola');
+  assert.deepEqual(close, [], 'antebraço, mão e tesoura longe do corpo e da gola');
 });
 
 test('sem WebGL aparece um aviso, não uma tela vazia', { noWebGL: true }, async (g) => {
