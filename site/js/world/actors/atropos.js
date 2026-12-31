@@ -281,7 +281,7 @@ export async function createAtropos({ tweens }) {
   // Até onde cada mão em repouso desce e avança a partir do pulso. A direção dela não
   // muda, então basta medir a malha uma vez.
   const REST = {
-    left: { mesh: poses.repousa, aim: V(-0.25, -0.16, 1), up: V(0, 1, 0.2) },
+    left: { mesh: poses.repousa, aim: V(-0.6, 0.3, 0.8), up: V(0, 1, 0.2) },
     right: { mesh: poses.segura, aim: V(0.92, -0.1, 0.3), up: V(-0.3, 0.12, 0.92) },
   };
   for (const rest of Object.values(REST)) {
@@ -487,7 +487,6 @@ export async function createAtropos({ tweens }) {
       home.left.set(1.75, 0.34 - lift, edge + 0.2);
       home.right.set(-2.5, 0.95 - lift, edge);
       for (const arm of Object.values(arms)) arm.pole.set(arm.side * 0.35, -1, -0.25);
-      arms.left.pole.set(0, -0.5, -1); // cotovelo para trás: some atrás da gola
     } else if (name === 'cut') {
       home.left.set(2.5, 3.3, 2.9);
       home.right.set(-3.7, 4.3, 3.0);
