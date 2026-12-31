@@ -134,13 +134,6 @@ export async function createWorld(canvas, { onReady } = {}) {
   }
   let nextChat = 0;
 
-  // O lugar dela à mesa: de pé no duelo, espiando pela borda no resto.
-  function seatHer(duel) {
-    const { her: at } = mode.plan;
-    her.group.position.set(at.x, at.y, at.z);
-    her.stance(duel ? 'stand' : 'peek', { lift: at.y, edge: 1.1, board: -board.size.y / 2 });
-  }
-
   // Prepara a mesa para uma fase. "fresh" faz as peças caírem do alto.
   // scarred: a máscara dela já rachou uma vez, e a marca ficou.
   function begin(state, stage, { fresh = true, scarred = false } = {}) {
@@ -153,7 +146,8 @@ export async function createWorld(canvas, { onReady } = {}) {
     const { plan } = mode;
     place(plan);
     board.build(getBoard(mode.board), plan.cell, plan.turned);
-    seatHer(duel);
+    her.group.position.set(plan.her.x, plan.her.y, plan.her.z);
+    her.stance(duel ? 'stand' : 'peek', { lift: plan.her.y, edge: 1.1 });
     her.appear(0);
     her.show(duel ? 1 : 0);
     her.lean(duel ? 0.3 : 0);
@@ -622,7 +616,8 @@ export async function createWorld(canvas, { onReady } = {}) {
     finale = null;
     useSet(mode.stage.scene);
     const { plan, stage } = mode;
-    seatHer(false);
+    her.group.position.set(plan.her.x, plan.her.y, plan.her.z);
+    her.stance('peek', { lift: plan.her.y, edge: 1.1 });
     her.appear(0);
     her.show(presence);
     her.smile(0.05);
@@ -914,7 +909,7 @@ export async function createWorld(canvas, { onReady } = {}) {
         board.build(getBoard(mode.board), plan.cell, plan.turned);
         if (session) restore(session);
       }
-      if (desk.visible) seatHer(mode.name === 'duel');
+      if (desk.visible) her.group.position.set(plan.her.x, plan.her.y, plan.her.z);
       lampSize = plan.cell * 2.75;
       if (mode.name === 'duel') lightDuel(mine ? 'you' : 'her');
     }
