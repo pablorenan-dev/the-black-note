@@ -481,12 +481,12 @@ export async function createAtropos({ tweens }) {
   function stance(name, { edge = 1.3, lift = 0, board = null } = {}) {
     border = board;
     if (name === 'peek') {
-      // a mão esquerda deita na beira do tampo, longe da gola; o antebraço volta por
-      // cima da borda, com o cotovelo atrás e no alto, sem atravessar a mesa. A
-      // direita, com a tesoura, fica como sempre foi.
-      home.left.set(2.6, 0.34 - lift, edge + 0.4);
+      // as mãos espelham uma à outra na beira do tampo, ao lado da gola: a esquerda
+      // deita na mesa e o antebraço desce rente à borda, como o da tesoura, que fica
+      // como sempre foi.
+      home.left.set(2.5, 0.34 - lift, edge);
       home.right.set(-2.5, 0.95 - lift, edge);
-      arms.left.pole.set(0.3, 1.2, -1);
+      arms.left.pole.set(0.1, -1, -0.1);
       arms.right.pole.set(-0.35, -1, -0.25);
     } else if (name === 'cut') {
       home.left.set(2.5, 3.3, 2.9);
