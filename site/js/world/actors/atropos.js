@@ -484,9 +484,11 @@ export async function createAtropos({ tweens }) {
   function stance(name, { edge = 1.3, lift = 0, board = null } = {}) {
     border = board;
     if (name === 'peek') {
-      home.left.set(1.75, 0.34 - lift, edge + 0.2);
-      home.right.set(-2.5, 0.95 - lift, edge);
-      for (const arm of Object.values(arms)) arm.pole.set(arm.side * 0.35, -1, -0.25);
+      // os pulsos ficam atrás da borda do tampo: a mão cai por cima dela e o
+      // antebraço vem de trás e de baixo, sem atravessar a mesa
+      home.left.set(1.75, 0.34 - lift, edge - 0.75);
+      home.right.set(-2.5, 0.95 - lift, edge - 0.8);
+      for (const arm of Object.values(arms)) arm.pole.set(arm.side * 0.8, -1, -0.8);
     } else if (name === 'cut') {
       home.left.set(2.5, 3.3, 2.9);
       home.right.set(-3.7, 4.3, 3.0);
