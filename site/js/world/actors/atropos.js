@@ -277,6 +277,17 @@ export async function createAtropos({ tweens }) {
     (name === 'segura' ? arms.right : arms.left).palm.add(poses[name]);
   }
   poses.aponta.visible = false;
+
+  // Até onde cada mão em repouso desce e avança a partir do pulso. A direção dela não
+  // muda, então basta medir a malha uma vez.
+  const REST = {
+    left: { mesh: poses.repousa, aim: V(-0.25, -0.16, 1), up: V(0, 1, 0.2) },
+    right: { mesh: poses.segura, aim: V(0.92, -0.1, 0.3), up: V(-0.3, 0.12, 0.92) },
+  };
+  for (const rest of Object.values(REST)) {
+    const box = new THREE.Box3().setFromBufferAttribute(rest.mesh.geometry.getAttribute('position').clone().applyMatrix4(new THREE.Matrix4().makeScale(1.12, 1.12, 1.12).premultiply(facing(rest.aim, rest.up))));
+    Object.assign(rest, { low: box.min.y, front: box.max.z });
+  }
   const shears = createShears();
   // o cabo atravessa o punho fechado: lâminas para cima, face para a frente
   shears.group.position.set(1.25, -0.4, 0.78);
@@ -293,6 +304,13 @@ export async function createAtropos({ tweens }) {
   const goal = home.left.clone();
   let busy = null;
 
+  // Matriz de quem aponta para "aim" com as costas voltadas para "up".
+  function facing(aim, up) {
+    const z = aim.clone().normalize();
+    const x = V().crossVectors(up, z).normalize();
+    return new THREE.Matrix4().makeBasis(x, V().crossVectors(z, x), z);
+  }
+
   function limb(arm) {
     const line = arm.hand.clone().sub(arm.shoulder);
     const length = line.length();
@@ -308,9 +326,7 @@ export async function createAtropos({ tweens }) {
     point(arm.upper, arm.shoulder, elbow);
     point(arm.fore, elbow, wrist);
     arm.palm.position.copy(wrist);
-    const z = arm.aim.clone().normalize();
-    const x = V().crossVectors(arm.up, z).normalize();
-    arm.palm.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, V().crossVectors(z, x), z));
+    arm.palm.quaternion.setFromRotationMatrix(facing(arm.aim, arm.up));
   }
   const point = (mesh, from, to) => {
     mesh.position.copy(from);
@@ -346,20 +362,31 @@ export async function createAtropos({ tweens }) {
     if (!busy) {
       goal.copy(resting('left', V(Math.sin(time * 0.6) * 0.05, 0, state.lean * 0.9)));
       arms.left.hand.lerp(goal, 1 - Math.exp(-4 * dt));
-      arms.left.aim.lerp(V(-0.25, -0.16, 1), 1 - Math.exp(-6 * dt));
-      arms.left.up.set(0, 1, 0.2);
+      arms.left.aim.lerp(REST.left.aim, 1 - Math.exp(-6 * dt));
+      arms.left.up.copy(REST.left.up);
     }
     arms.right.hand.copy(resting('right', V(Math.sin(time * 0.5) * 0.05 + shiver * 0.8, Math.sin(time * 0.8) * 0.06 + state.jolt * 0.5, state.lean * 1.1)));
-    arms.right.aim.set(0.92, -0.1, 0.3);
-    arms.right.up.set(-0.3, 0.12, 0.92);
+    arms.right.aim.copy(REST.right.aim);
+    arms.right.up.copy(REST.right.up);
     limb(arms.left);
     limb(arms.right);
     shears.set(state.open + Math.sin(time * 1.3) * 0.012);
   }
 
   // O corpo cresce em torno da cabeça; a mão em repouso continua no mesmo ponto da
-  // mesa, então é ela que se desloca em relação ao corpo.
-  const resting = (name, drift) => body.worldToLocal(root.localToWorld(home[name].clone().add(drift)));
+  // mesa, então é ela que se desloca em relação ao corpo. Por mais que ela se incline
+  // ou cresça, a mão pousa em cima do tampo (y = 0) e para antes do tabuleiro.
+  const GAP = 0.14;
+  let border = null; // z da borda do tabuleiro do lado dela; null: não há mesa
+  function resting(name, drift) {
+    const at = root.localToWorld(home[name].clone().add(drift));
+    if (border !== null) {
+      const { low, front } = REST[name];
+      at.y = Math.max(at.y, 0.02 - low * body.scale.y);
+      at.z = Math.min(at.z, border - GAP - front * body.scale.z);
+    }
+    return body.worldToLocal(at);
+  }
 
   // Tudo o que a raiva mexe de um quadro para o outro. Devolve o tremor da vez.
   function seethe(dt, time) {
@@ -452,12 +479,15 @@ export async function createAtropos({ tweens }) {
   };
 
   // Postura: "peek" espia por cima da borda da mesa; "stand" ocupa o outro lado.
-  // edge: distância dela até a borda do tampo; lift: quanto o corpo desce.
-  function stance(name, { edge = 1.3, lift = 0 } = {}) {
+  // edge: distância dela até a borda do tampo; lift: quanto o corpo desce; board: onde
+  // começa o tabuleiro, no mundo.
+  function stance(name, { edge = 1.3, lift = 0, board = null } = {}) {
+    border = board;
     if (name === 'peek') {
       home.left.set(1.75, 0.34 - lift, edge + 0.2);
       home.right.set(-2.5, 0.95 - lift, edge);
       for (const arm of Object.values(arms)) arm.pole.set(arm.side * 0.35, -1, -0.25);
+      arms.left.pole.set(0, -0.5, -1); // cotovelo para trás: some atrás da gola
     } else if (name === 'cut') {
       home.left.set(2.5, 3.3, 2.9);
       home.right.set(-3.7, 4.3, 3.0);
