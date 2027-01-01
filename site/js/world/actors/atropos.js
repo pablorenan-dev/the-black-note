@@ -278,13 +278,15 @@ export async function createAtropos({ tweens }) {
   }
   poses.aponta.visible = false;
 
-  // Mão esquerda em repouso: palma quase paralela ao tampo, dedos um pouco curvos.
-  // low e front: até onde a malha desce e avança a partir do pulso nessa direção.
-  const REST = { aim: V(-0.25, 0.15, 1).normalize(), up: V(0, 1, 0.2) };
-  {
-    const shape = poses.repousa.geometry.getAttribute('position').clone();
-    const box = new THREE.Box3().setFromBufferAttribute(shape.applyMatrix4(new THREE.Matrix4().makeScale(1.12, 1.12, 1.12).premultiply(facing(REST.aim, REST.up))));
-    Object.assign(REST, { low: box.min.y, front: box.max.z });
+  // Até onde cada mão em repouso desce e avança a partir do pulso. A direção dela não
+  // muda, então basta medir a malha uma vez.
+  const REST = {
+    left: { mesh: poses.repousa, aim: V(-0.25, 0.15, 1).normalize(), up: V(0, 1, 0.2) },
+    right: { mesh: poses.segura, aim: V(0.92, -0.1, 0.3), up: V(-0.3, 0.12, 0.92) },
+  };
+  for (const rest of Object.values(REST)) {
+    const box = new THREE.Box3().setFromBufferAttribute(rest.mesh.geometry.getAttribute('position').clone().applyMatrix4(new THREE.Matrix4().makeScale(1.12, 1.12, 1.12).premultiply(facing(rest.aim, rest.up))));
+    Object.assign(rest, { low: box.min.y, front: box.max.z });
   }
   const shears = createShears();
   // o cabo atravessa o punho fechado: lâminas para cima, face para a frente
@@ -322,8 +324,6 @@ export async function createAtropos({ tweens }) {
     return new THREE.Matrix4().makeBasis(x, V().crossVectors(z, x), z);
   }
 
-  // Com mesa, nenhuma das mãos (nem a tesoura) desce abaixo do tampo: se algum
-  // ponto dela passaria, o pulso sobe o que falta e o braço se resolve de novo.
   function limb(arm) {
     solve(arm);
     if (border === null || !outline) return;
@@ -415,12 +415,12 @@ export async function createAtropos({ tweens }) {
     if (!busy) {
       goal.copy(resting('left', V(Math.sin(time * 0.6) * 0.05, 0, state.lean * 0.9)));
       arms.left.hand.lerp(goal, 1 - Math.exp(-4 * dt));
-      arms.left.aim.lerp(REST.aim, 1 - Math.exp(-6 * dt));
-      arms.left.up.copy(REST.up);
+      arms.left.aim.lerp(REST.left.aim, 1 - Math.exp(-6 * dt));
+      arms.left.up.copy(REST.left.up);
     }
     arms.right.hand.copy(resting('right', V(Math.sin(time * 0.5) * 0.05 + shiver * 0.8, Math.sin(time * 0.8) * 0.06 + state.jolt * 0.5, state.lean * 1.1)));
-    arms.right.aim.set(0.92, -0.1, 0.3);
-    arms.right.up.set(-0.3, 0.12, 0.92);
+    arms.right.aim.copy(REST.right.aim);
+    arms.right.up.copy(REST.right.up);
     limb(arms.left);
     limb(arms.right);
     shears.set(state.open + Math.sin(time * 1.3) * 0.012);
@@ -429,7 +429,7 @@ export async function createAtropos({ tweens }) {
   // O corpo cresce em torno da cabeça; a mão em repouso continua no mesmo ponto da
   // mesa, então é ela que se desloca em relação ao corpo. Com mesa, a esquerda pousa
   // em cima do tampo: nem os dedos nem o punho de lâminas descem abaixo dele, e os
-  // dedos param antes do tabuleiro. A direita, com a tesoura, fica onde sempre ficou.
+  // dedos param antes do tabuleiro. A direita também fica fora do tampo e do tabuleiro.
   const TOP = 0; // altura do tampo, no mundo
   const CLEAR = 0.04; // folga entre o tampo e o que encosta nele
   const CUFF = 0.46; // raio do punho de lâminas, em volta do pulso
@@ -439,10 +439,11 @@ export async function createAtropos({ tweens }) {
   let tuck = 0; // quanto os ombros recuam, dentro do manto, para não encostar na borda
   function resting(name, drift) {
     const at = root.localToWorld(home[name].clone().add(drift));
-    if (name === 'left' && border !== null) {
-      const size = body.scale.y;
-      at.y = Math.max(at.y, TOP + CLEAR - REST.low * size, TOP + CUFF * size);
-      at.z = Math.min(at.z, border - GAP - REST.front * size);
+    if (border !== null) {
+      const { low, front } = REST[name];
+      at.y = Math.max(at.y, TOP + CLEAR - low * body.scale.y);
+      if (name === 'left') at.y = Math.max(at.y, TOP + CUFF * body.scale.y);
+      at.z = Math.min(at.z, border - GAP - front * body.scale.z);
     }
     return body.worldToLocal(at);
   }
@@ -562,7 +563,7 @@ export async function createAtropos({ tweens }) {
       for (const arm of Object.values(arms)) arm.pole.set(arm.side, -0.5, -0.5);
     } else {
       home.left.set(3.3, 0.42 - lift, 1.6);
-      home.right.set(-4.9, 2.5 - lift * 0.5, 2.5);
+      home.right.set(-5.2, 2.5 - lift * 0.5, 2.5);
       for (const arm of Object.values(arms)) arm.pole.set(arm.side, 0.15, -0.6);
     }
     body.updateWorldMatrix(true, false);
@@ -597,8 +598,7 @@ export async function createAtropos({ tweens }) {
     onSnap: (listener) => { heard.snap = listener; },
     tiePoint: (name) => TIES[name](),
     headPoint: () => head.getWorldPosition(V()),
-    // para os testes: os vértices do braço esquerdo (braço, antebraço com o punho e
-    // mão) e os do corpo e da gola, no mundo
+    // para os testes: os vértices dos braços e da tesoura, além do corpo e da gola
     armPoints: (name = 'left') => ({ upper: pointsOf(arms[name].upper), fore: pointsOf(arms[name].fore), hand: pointsOf(arms[name].palm) }),
     bodyPoints: () => pointsOf(torso),
     // esconde os braços e a tesoura, para o rosto ocupar o quadro sozinho

@@ -731,6 +731,53 @@ test('sequência: o contador conta do segundo acerto em diante, e o erro parte o
   assert.equal(state.log.filter(({ by }) => by === 'you').length, 6);
 });
 
+// Folga entre as mãos dela e as peças, e a altura do ponto mais baixo sobre a mesa.
+const HANDS = () => {
+  const { board } = jogo.world;
+  const spot = board.pointOn(board.board.cells[0]);
+  const back = -board.size.y / 2;
+  let [front, low] = [-Infinity, Infinity];
+  let scene = board.group;
+  while (scene.parent) scene = scene.parent;
+  scene.updateMatrixWorld(true);
+  scene.traverseVisible((mesh) => {
+    if (!mesh.isMesh || mesh.scale.x !== 1.12) return; // só as mãos têm esta escala
+    const points = mesh.geometry.getAttribute('position');
+    for (let i = 0; i < points.count; i += 5) {
+      spot.fromBufferAttribute(points, i).applyMatrix4(mesh.matrixWorld);
+      front = Math.max(front, spot.z);
+      low = Math.min(low, spot.y);
+    }
+  });
+  return { gap: back - front, low };
+};
+
+test('Átropos: as mãos ficam em cima da mesa e fora do tabuleiro, inclinada ou possessa', { storage: ALL }, async (g) => {
+  const { page } = g;
+  const check = async (what) => {
+    const { gap, low } = await page.evaluate(HANDS);
+    assert.ok(gap > 0.05 && low > -0.01, `${what}: folga ${gap}, altura ${low}`);
+  };
+  await g.app('play', '1-1');
+  await g.tick(3);
+  await page.evaluate(() => jogo.world.accuse(true));
+  await g.tick(3);
+  await check('acusando');
+  await g.app('play', '1-4');
+  await g.tick(4);
+  // na vez dela a mão vai mesmo até a casa: espera a de quem joga
+  for (let k = 0; k < 20 && (await g.run()).state.turn !== 'you'; k++) await g.tick(1);
+  await g.tick(2);
+  await check('duelo');
+  await page.evaluate(() => jogo.world.rally({ hits: 6, ties: 8, temper: 4, lucky: true, turned: false, onSlam() {} }));
+  await g.tick(4);
+  await check('possessa');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => jogo.world.resize(390, 844));
+  await g.tick(3);
+  await check('tela virada');
+});
+
 test('Átropos: acertar o que dava para saber não prende nem irrita; no chute, prende e irrita', { storage: ALL }, async (g) => {
   const { page } = g;
   await g.app('play', '3-4');
