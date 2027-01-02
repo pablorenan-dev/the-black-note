@@ -477,7 +477,12 @@ export async function createAtropos({ tweens }) {
     return tweens.isCalm() ? 0 : (Math.sin(time * 61) + Math.sin(time * 43)) * (0.012 * shake + 0.05 * state.jolt * (0.3 + state.anger));
   }
 
-  const pose = (name) => { poses.aponta.visible = name === 'aponta'; poses.repousa.visible = name === 'repousa'; };
+  // Troca a mão esquerda e já a acomoda: a outra malha pode descer mais que a de antes.
+  const pose = (name) => {
+    poses.aponta.visible = name === 'aponta';
+    poses.repousa.visible = name === 'repousa';
+    limb(arms.left);
+  };
 
   // Estende o braço até um ponto da mesa, toca e volta. "touch" roda no toque.
   function reachTo(point3, { touch, done, time = 0.75 } = {}) {
@@ -599,7 +604,7 @@ export async function createAtropos({ tweens }) {
     tiePoint: (name) => TIES[name](),
     headPoint: () => head.getWorldPosition(V()),
     // para os testes: os vértices dos braços e da tesoura, além do corpo e da gola
-    armPoints: (name = 'left') => ({ upper: pointsOf(arms[name].upper), fore: pointsOf(arms[name].fore), hand: pointsOf(arms[name].palm) }),
+    armPoints: (name = 'left') => ({ upper: pointsOf(arms[name].upper), fore: pointsOf(arms[name].fore), hand: pointsOf(arms[name].palm), elbow: arms[name].fore.getWorldPosition(V()).toArray() }),
     bodyPoints: () => pointsOf(torso),
     // esconde os braços e a tesoura, para o rosto ocupar o quadro sozinho
     headOnly(on) { for (const arm of Object.values(arms)) arm.upper.visible = arm.fore.visible = arm.palm.visible = !on; },

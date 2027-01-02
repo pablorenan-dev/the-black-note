@@ -1118,7 +1118,9 @@ const ARMS = () => {
     if (!arm.hand.length) return null;
     out[side] = {
       sunk: { upper: arm.upper.filter(inside).length, fore: arm.fore.filter(inside).length, hand: arm.hand.filter(inside).length },
-      body: { fore: near(arm.fore), hand: near(arm.hand) },
+      // o começo do antebraço é a junta do cotovelo, que sai de dentro do manto: conta
+      // só o resto dele, do meio até o punho de lâminas
+      body: { fore: near(arm.fore.filter((p) => Math.hypot(p[0] - arm.elbow[0], p[1] - arm.elbow[1], p[2] - arm.elbow[2]) > 1.2)), hand: near(arm.hand) },
     };
   }
   return out;
@@ -1160,10 +1162,9 @@ test('Átropos: nenhum dos braços entra na mesa nem no corpo, em nenhuma fase',
     w.handBody = Math.min(w.handBody, +m.body.hand.toFixed(2));
   }
   const sunk = Object.entries(worst).filter(([, w]) => w.upper + w.fore + w.hand > 0);
-  assert.deepEqual(sunk, [], 'nenhum vértice dos braços dentro da mesa');
-  // a junta do cotovelo sai do manto, então o antebraço pode encostar de leve nele
-  const close = Object.entries(worst).filter(([, w]) => w.foreBody < 0.02 || w.handBody < 0.03);
-  assert.deepEqual(close, [], 'antebraço, mão e tesoura longe do corpo e da gola');
+  assert.deepEqual(sunk, [], `vértices dos braços dentro da mesa: ${JSON.stringify(sunk)}`);
+  const close = Object.entries(worst).filter(([, w]) => w.foreBody < 0.03 || w.handBody < 0.03);
+  assert.deepEqual(close, [], `antebraço, mão ou tesoura colados no corpo: ${JSON.stringify(close)}`);
 });
 
 test('sem WebGL aparece um aviso, não uma tela vazia', { noWebGL: true }, async (g) => {
