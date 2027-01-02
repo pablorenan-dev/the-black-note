@@ -138,7 +138,7 @@ export async function createWorld(canvas, { onReady } = {}) {
   function seatHer(duel) {
     const { her: at } = mode.plan;
     her.group.position.set(at.x, at.y, at.z);
-    her.stance(duel ? 'stand' : 'peek', { lift: at.y, edge: 1.1, board: -board.size.y / 2 });
+    her.stance(duel ? 'stand' : 'peek', { lift: at.y, edge: 1.1, board: -board.size.y / 2, table: mode.plan.table });
   }
 
   // Prepara a mesa para uma fase. "fresh" faz as peças caírem do alto.
@@ -936,6 +936,10 @@ export async function createWorld(canvas, { onReady } = {}) {
     tension(level) { presence = LEVEL[level]; if (mode?.name === 'play') her.show(presence); },
     onSnap: her.onSnap,
     herHidden: () => Boolean(mode?.plan.low),
+    // para os testes: o braço esquerdo dela, o corpo e o contorno do tampo (no mundo)
+    herArm: (name) => her.armPoints(name),
+    herBody: () => her.bodyPoints(),
+    tableOutline: () => (desk.visible ? mode?.plan.table ?? null : null),
     accuse(on) { if (mode?.name !== 'play') return; her.show(on ? 1 : presence); her.lean(on ? 0.5 : 0); },
     hovered: () => hover,
     lamp: () => shared.uLantern.value.clone(),

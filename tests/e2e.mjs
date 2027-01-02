@@ -1087,6 +1087,86 @@ test('abertura: placa de vídeo lenta não faz a cabeça dele girar', { real: tr
   assert.ok(turn < 160, `girou ${Math.round(turn)}°`);
 });
 
+// Os dois braços dela (braço, antebraço com o punho de lâminas, mão e, na direita, a
+// tesoura), vértice por vértice: quantos ficam dentro da mesa (abaixo do tampo e dentro
+// do contorno) e quão perto o antebraço e a mão chegam do corpo e da gola.
+const ARMS = () => {
+  const { world } = jogo;
+  const outline = world.tableOutline();
+  if (!outline) return null;
+  const inside = ([x, y, z]) => {
+    if (y > -0.005 || y < -7.36) return false;
+    let c = false;
+    for (let i = 0, j = outline.length - 1; i < outline.length; j = i++) {
+      const [xi, zi] = outline[i];
+      const [xj, zj] = outline[j];
+      if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c;
+    }
+    return c;
+  };
+  // no duelo a barra do manto encosta no tampo, e a mão pousa ao lado dela: a
+  // distância conta só o corpo acima da mesa
+  const body = world.herBody().filter((p, k) => k % 3 === 0 && p[1] > 0.3);
+  const near = (pts) => {
+    let best = Infinity;
+    for (let i = 0; i < pts.length; i += 3) for (const q of body) best = Math.min(best, (pts[i][0] - q[0]) ** 2 + (pts[i][1] - q[1]) ** 2 + (pts[i][2] - q[2]) ** 2);
+    return Math.sqrt(best);
+  };
+  const out = {};
+  for (const side of ['left', 'right']) {
+    const arm = world.herArm(side);
+    if (!arm.hand.length) return null;
+    out[side] = {
+      sunk: { upper: arm.upper.filter(inside).length, fore: arm.fore.filter(inside).length, hand: arm.hand.filter(inside).length },
+      // o começo do antebraço é a junta do cotovelo, que sai de dentro do manto: conta
+      // só o resto dele, do meio até o punho de lâminas
+      body: { fore: near(arm.fore.filter((p) => Math.hypot(p[0] - arm.elbow[0], p[1] - arm.elbow[1], p[2] - arm.elbow[2]) > 1.2)), hand: near(arm.hand) },
+    };
+  }
+  return out;
+};
+
+test('Átropos: nenhum dos braços entra na mesa nem no corpo, em nenhuma fase', { storage: ALL }, async (g) => {
+  const { page } = g;
+  const seen = [];
+  const look = async (phase) => {
+    const arms = await page.evaluate(ARMS);
+    if (arms) for (const side of ['left', 'right']) seen.push({ phase: `${phase}, ${side === 'left' ? 'esquerda' : 'tesoura'}`, ...arms[side] });
+  };
+  // espiando: chegando, mostrando a cara e com a tensão no máximo
+  for (const stage of ['1-1', '3-3', '5-1']) {
+    await g.app('play', stage);
+    for (let t = 0; t < 6; t += 0.5) { await g.tick(0.5); await look(`${stage} chegando`); }
+    await page.evaluate(() => jogo.world.accuse(true));
+    for (let t = 0; t < 3; t += 0.5) { await g.tick(0.5); await look(`${stage} mostrando`); }
+    await page.evaluate(() => { jogo.world.accuse(false); jogo.world.tension(4); });
+    for (let t = 0; t < 3; t += 0.5) { await g.tick(0.5); await look(`${stage} tensão`); }
+  }
+  // duelo: de pé, apontando a casa e batendo na mesa, a cada quarto de segundo
+  for (const stage of ['1-4', '4-4']) {
+    await g.app('play', stage);
+    for (let k = 0; k < 200; k++) {
+      const { state, busy } = await g.run();
+      if (state.status !== 'playing') break;
+      if (busy || state.turn !== 'you') { await g.tick(0.25); await look(`${stage} duelo`); continue; }
+      await g.clickCell(threatOf(state, k % 3 !== 0));
+    }
+  }
+  assert.ok(seen.length > 200, `poucas medidas: ${seen.length}`);
+  // o pior de cada fase, para a mensagem dizer onde e quanto
+  const worst = {};
+  for (const m of seen) {
+    const w = (worst[m.phase] ??= { upper: 0, fore: 0, hand: 0, foreBody: Infinity, handBody: Infinity });
+    for (const k of ['upper', 'fore', 'hand']) w[k] = Math.max(w[k], m.sunk[k]);
+    w.foreBody = Math.min(w.foreBody, +m.body.fore.toFixed(2));
+    w.handBody = Math.min(w.handBody, +m.body.hand.toFixed(2));
+  }
+  const sunk = Object.entries(worst).filter(([, w]) => w.upper + w.fore + w.hand > 0);
+  assert.deepEqual(sunk, [], `vértices dos braços dentro da mesa: ${JSON.stringify(sunk)}`);
+  const close = Object.entries(worst).filter(([, w]) => w.foreBody < 0.03 || w.handBody < 0.03);
+  assert.deepEqual(close, [], `antebraço, mão ou tesoura colados no corpo: ${JSON.stringify(close)}`);
+});
+
 test('sem WebGL aparece um aviso, não uma tela vazia', { noWebGL: true }, async (g) => {
   assert.match(await g.page.locator('#capa .aviso').innerText(), /WebGL/);
 });
